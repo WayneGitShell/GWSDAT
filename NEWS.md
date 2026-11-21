@@ -2,6 +2,7 @@
 
 -   Experimentation of Database integration in GWSDAT. 
 -   Fixed bug in plume diagnostic plot when data directly inputted via R.
+-   Added Blank Template to package extdata data sets.
 
 # GWSDAT 3.3.0
 
