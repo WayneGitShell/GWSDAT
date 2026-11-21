@@ -1,6 +1,7 @@
 # GWSDAT 3.3.1
 
--   Bug Fixes
+-   Experimentation of Database integration in GWSDAT. 
+-   Fixed bug in plume diagnostic plot when data directly inputted via R.
 
 # GWSDAT 3.3.0
 
