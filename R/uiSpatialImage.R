@@ -90,6 +90,7 @@ uiSpatialImage <- function(csite, img_frmt) {
                                       ) },
                                     uiOutput("res_ui")
                            ),
+                           tabPanel("Spatial Map",leafletOutput("LeafletMap", height = "720px")),
                            tabPanel("Plume Mass, Area & Conc.",
                                     
                                     div(id = "plume_diagn_plot_div", withSpinner(plotOutput("plume_diagn_plot"))),
