@@ -7,7 +7,7 @@ make_raster_surface <- function(csite,substance, timepoint, UseReducedWellSet,
   r <- raster::raster(raster::extent(dat1[, c("x", "y")]), ncol = 100, nrow = 100)
   r <- raster::rasterize(dat1[, c("x", "y")], r, dat1$z, fun = mean)
   #raster::crs(r) <- sp::CRS("EPSG:4269")
-  crs(r) <- "+init=epsg:4326"
+  raster::crs(r) <- "+init=epsg:4326"
   #crs(r) <- "+init=epsg:4269"
   r
 }
