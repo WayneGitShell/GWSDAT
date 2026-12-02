@@ -110,8 +110,8 @@ processData <- function(solute_data, sample_loc, GWSDAT_Options,
   }
   
   # Keep only the following columns in the well_tmp_data table.
-  well_tmp_data <- well_tmp_data[,c("WellName","XCoord","YCoord")]
-  
+  #well_tmp_data <- well_tmp_data[,c("WellName","XCoord","YCoord")]
+  well_tmp_data <- well_tmp_data[,setdiff(names(well_tmp_data),"Aquifer")]
   
   if (any(table(well_tmp_data$WellName) > 1)) {
     msg = "Found non-unique well names in well coordinate table. Please correct and re-run GWSDAT analysis."
