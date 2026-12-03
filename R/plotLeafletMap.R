@@ -12,49 +12,20 @@
 #   r
 #}
 
-make_raster_surface <- function(dat ) {
+make_raster_surface <- function(dat, crs = "+init=epsg:4326") {
   dat1 <- expand.grid(x = dat$x, y = dat$y)
   dat1$z <- as.numeric(dat$z)
   
   r <- raster::raster(raster::extent(dat1[, c("x", "y")]), ncol = 100, nrow = 100)
   r <- raster::rasterize(dat1[, c("x", "y")], r, dat1$z, fun = mean)
   #raster::crs(r) <- sp::CRS("EPSG:4269")
-  raster::crs(r) <- "+init=epsg:4326"
+  raster::crs(r) <- crs
   #crs(r) <- "+init=epsg:4269"
   r
 }
 
-
-
-
-
-create_leaflet_map <- function(csite,substance, timepoint, UseReducedWellSet,sample_Omitted_Wells) {
-  
-  print("In leaflet Plot")
-  x <- csite$All.Data$sample_loc$data$XCoord
-  y <- csite$All.Data$sample_loc$data$YCoord
+leaflet_concentration_colours <- function(csite, substance, prediction) {
   contour <- csite$ui_attr$contour_selected
-  if (contour == "NAPL-Circles") {
-    stop("The concentration raster cannot use the NAPL thickness colour key.")
-  }
-  prediction <- interpConc(csite, substance, timepoint, UseReducedWellSet)
-
-  
-  if("LATITUDE" %in% names(csite$All.Data$sample_loc$data)){#Using Lat Lon Coordinates?
-    
-    
-    LatLonCoords<-xy_to_latlon(prediction$data$x,prediction$data$y,csite$All.Data$sample_loc$data$LAT0[1],csite$All.Data$sample_loc$data$LON0[1])
-    prediction$data$x<-LatLonCoords$LONGITUDE
-    prediction$data$y<-LatLonCoords$LATITUDE
-    x <- csite$All.Data$sample_loc$data$LONGITUDE
-    y <- csite$All.Data$sample_loc$data$LATITUDE
-    
-    
-  }#Using Lat Lon Coordinates?
-  
-  
-  surface <- make_raster_surface(prediction$data)
-
   scale_to_data <- csite$ui_attr$spatial_options["Scale colours to Data"] &&
     prediction$Do.Image && !grepl("-Circles$", contour)
   if (scale_to_data) {
@@ -88,54 +59,114 @@ create_leaflet_map <- function(csite,substance, timepoint, UseReducedWellSet,sam
   pal <- leaflet::colorBin(colours, bins = levels, right = TRUE, na.color = "#00000000")
   labels <- paste(head(levels, -1), tail(levels, -1), sep = " - ")
   if (!scale_to_data) labels[length(labels)] <- paste0("> ", levels[length(levels) - 1])
-  
-  leaflet::leaflet(
-    options = leaflet::leafletOptions(
-      zoomControl = TRUE,
-      preferCanvas = TRUE
+  list(palette = pal, colours = colours, labels = labels)
+}
+
+# georeferenced selects geographic basemaps; FALSE uses the site's planar coordinates.
+create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
+                                       sample_Omitted_Wells, georeferenced) {
+  if (!is.logical(georeferenced) || length(georeferenced) != 1L || is.na(georeferenced)) {
+    stop("georeferenced must be a single TRUE or FALSE value.")
+  }
+  coords <- csite$All.Data$sample_loc$data
+  x <- coords$XCoord
+  y <- coords$YCoord
+  contour <- csite$ui_attr$contour_selected
+  if (contour == "NAPL-Circles") {
+    stop("The concentration raster cannot use the NAPL thickness colour key.")
+  }
+  if (!georeferenced &&
+      (!is.numeric(x) || !is.numeric(y) || length(x) == 0 ||
+       any(!is.finite(x)) || any(!is.finite(y)))) {
+    stop("Site XCoord and YCoord must contain finite numeric coordinates.")
+  }
+
+  prediction <- interpConc(csite, substance, timepoint, UseReducedWellSet)
+  if (!georeferenced &&
+      (!is.numeric(prediction$data$x) || !is.numeric(prediction$data$y) ||
+       length(prediction$data$x) < 2 || length(prediction$data$y) < 2 ||
+       any(!is.finite(prediction$data$x)) || any(!is.finite(prediction$data$y)) ||
+       diff(range(prediction$data$x)) <= 0 || diff(range(prediction$data$y)) <= 0)) {
+    stop("The concentration surface must have finite, non-degenerate x and y coordinates.")
+  }
+  if (georeferenced) {
+    latlon <- xy_to_latlon(prediction$data$x, prediction$data$y, coords$LAT0[1], coords$LON0[1])
+    prediction$data$x <- latlon$LONGITUDE
+    prediction$data$y <- latlon$LATITUDE
+    x <- coords$LONGITUDE
+    y <- coords$LATITUDE
+  }
+
+  surface <- make_raster_surface(prediction$data, crs = if (georeferenced) "+init=epsg:4326" else NA_character_)
+  colour_key <- leaflet_concentration_colours(csite, substance, prediction)
+  options <- if (georeferenced) {
+    leaflet::leafletOptions(zoomControl = TRUE, preferCanvas = TRUE)
+  } else {
+    leaflet::leafletOptions(
+      crs = leaflet::leafletCRS(crsClass = "L.CRS.Simple"),
+      minZoom = -100, maxZoom = 100, zoomControl = TRUE, preferCanvas = TRUE)
+  }
+  map <- leaflet::leaflet(options = options)
+  if (georeferenced) {
+    map <- map |>
+      leaflet::addProviderTiles(leaflet::providers$Esri.WorldImagery, group = "Aerial") |>
+      leaflet::addProviderTiles(leaflet::providers$OpenStreetMap, group = "Street map")
+  }
+  map <- map |>
+    leaflet::addMapPane("surface", zIndex = 410) |>
+    leaflet::addMapPane("wells", zIndex = 420)
+  if (georeferenced) {
+    map <- leaflet::addRasterImage(
+      map, surface, colors = colour_key$palette, group = "Concentration surface",
+      opacity = 0.7, options = leaflet::gridOptions(pane = "surface")
     )
-  ) |>
-    leaflet::addProviderTiles(
-      leaflet::providers$Esri.WorldImagery,
-      group = "Aerial"
-    ) |>
-    leaflet::addProviderTiles(
-      leaflet::providers$OpenStreetMap,
-      group = "Street map"
-    ) |>
-    leaflet::addMapPane(
-      "surface",
-      zIndex = 410
-    ) |>
-    leaflet::addMapPane(
-      "wells",
-      zIndex = 420
-    ) |>
-    leaflet::addRasterImage(
-      surface,
-      colors = pal,
-      group = "Concentration surface",
-      opacity = 0.7,
-      options = leaflet::gridOptions(pane = "surface")
-    ) |>
+    xlim <- c(min(x, na.rm = TRUE) - 0.00015, max(x, na.rm = TRUE) + 0.00015)
+    ylim <- c(min(y, na.rm = TRUE) - 0.00012, max(y, na.rm = TRUE) + 0.00012)
+  } else {
+    pixels <- as.raw(grDevices::col2rgb(colour_key$palette(raster::values(surface)), alpha = TRUE))
+    dim(pixels) <- c(4, ncol(surface), nrow(surface))
+    image <- xfun::base64_uri(png::writePNG(pixels), "image/png")
+    bounds <- list(
+      list(raster::ymin(surface), raster::xmin(surface)),
+      list(raster::ymax(surface), raster::xmax(surface))
+    )
+    xlim <- range(x, prediction$data$x)
+    ylim <- range(y, prediction$data$y)
+  }
+  map <- map |>
     leaflet::addLegend(
-      colors = colours,
-      labels = labels,
-      title = csite$ui_attr$conc_unit_selected,
-      opacity = 0.7,
+      colors = colour_key$colours, labels = colour_key$labels,
+      title = csite$ui_attr$conc_unit_selected, opacity = 0.7,
       group = "Concentration surface"
     ) |>
-    leaflet::fitBounds(
-      min(x, na.rm = TRUE) - 0.00015,
-      min(y, na.rm = TRUE) - 0.00012,
-      max(x, na.rm = TRUE) + 0.00015,
-      max(y, na.rm = TRUE) + 0.00012
-    ) |>
+    leaflet::fitBounds(xlim[1], ylim[1], xlim[2], ylim[2]) |>
     leaflet::addLayersControl(
-      baseGroups = c("Aerial", "Street map"),
+      baseGroups = if (georeferenced) c("Aerial", "Street map") else character(),
       overlayGroups = "Concentration surface",
-      options = leaflet::layersControlOptions(
-        collapsed = FALSE
-      )
+      options = leaflet::layersControlOptions(collapsed = FALSE)
     )
+
+  if (!georeferenced) {
+    # addRasterImage uses geographic bounds and Web Mercator tile calculations.
+    map <- htmlwidgets::onRender(map, "
+      function(el, x, data) {
+        el.style.backgroundColor = 'white';
+        var image = L.imageOverlay(data.image, data.bounds, {
+          opacity: 0.7, pane: 'surface'
+        });
+        this.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+      }
+    ", data = list(image = image, bounds = bounds))
+  }
+  map
+}
+
+create_leaflet_map <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
+  create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
+                             sample_Omitted_Wells, georeferenced = TRUE)
+}
+
+create_leaflet_map_cartesian <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
+  create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
+                             sample_Omitted_Wells, georeferenced = FALSE)
 }

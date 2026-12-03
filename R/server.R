@@ -1048,8 +1048,11 @@ server <- function(input, output, session) {
     #             max(csite$All.Data$sample_loc$data$XCoord) + 0.00015, max(csite$All.Data$sample_loc$data$YCoord) + 0.00012) |>
     #   addLayersControl(baseGroups = c("Aerial", "Street map"),
     #                    options = layersControlOptions(collapsed = FALSE))
-    create_leaflet_map(csite=csite, substance =input$solute_select_sp, 
-                       timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells))
+    #create_leaflet_map(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells))
+    
+    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data))
+    
+    
   })
   
   

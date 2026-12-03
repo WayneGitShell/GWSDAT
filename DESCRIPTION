@@ -18,12 +18,15 @@ Imports:
     deldir,
     digest,
     geometry,
+    htmlwidgets,
     Kendall,
     lattice,
+    leaflet,
     lubridate,
     MASS,
     Matrix,
     officer (>= 0.3.8),
+    png,
     raster,
     readxl,
     rhandsontable,
@@ -35,6 +38,7 @@ Imports:
     sm,
     sp,
     splancs,
+    xfun,
     zoo
 Suggests: 
     DBI,
