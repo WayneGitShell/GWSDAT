@@ -1,6 +1,18 @@
 
-make_raster_surface <- function(csite,substance, timepoint, UseReducedWellSet,
-                                dat = interpConc(csite, substance, timepoint, UseReducedWellSet)$data) {
+# make_raster_surface <- function(csite,substance, timepoint, UseReducedWellSet,
+#                                 dat = interpConc(csite, substance, timepoint, UseReducedWellSet)$data) {
+#   dat1 <- expand.grid(x = dat$x, y = dat$y)
+#   dat1$z <- as.numeric(dat$z)
+#   
+#   r <- raster::raster(raster::extent(dat1[, c("x", "y")]), ncol = 100, nrow = 100)
+#   r <- raster::rasterize(dat1[, c("x", "y")], r, dat1$z, fun = mean)
+#   #raster::crs(r) <- sp::CRS("EPSG:4269")
+#   raster::crs(r) <- "+init=epsg:4326"
+#   #crs(r) <- "+init=epsg:4269"
+#   r
+#}
+
+make_raster_surface <- function(dat ) {
   dat1 <- expand.grid(x = dat$x, y = dat$y)
   dat1$z <- as.numeric(dat$z)
   
@@ -12,6 +24,10 @@ make_raster_surface <- function(csite,substance, timepoint, UseReducedWellSet,
   r
 }
 
+
+
+
+
 create_leaflet_map <- function(csite,substance, timepoint, UseReducedWellSet,sample_Omitted_Wells) {
   
   print("In leaflet Plot")
@@ -22,7 +38,22 @@ create_leaflet_map <- function(csite,substance, timepoint, UseReducedWellSet,sam
     stop("The concentration raster cannot use the NAPL thickness colour key.")
   }
   prediction <- interpConc(csite, substance, timepoint, UseReducedWellSet)
-  surface <- make_raster_surface(csite, substance, timepoint, UseReducedWellSet, prediction$data)
+
+  
+  if("LATITUDE" %in% names(csite$All.Data$sample_loc$data)){#Using Lat Lon Coordinates?
+    
+    
+    LatLonCoords<-xy_to_latlon(prediction$data$x,prediction$data$y,csite$All.Data$sample_loc$data$LAT0[1],csite$All.Data$sample_loc$data$LON0[1])
+    prediction$data$x<-LatLonCoords$LONGITUDE
+    prediction$data$y<-LatLonCoords$LATITUDE
+    x <- csite$All.Data$sample_loc$data$LONGITUDE
+    y <- csite$All.Data$sample_loc$data$LATITUDE
+    
+    
+  }#Using Lat Lon Coordinates?
+  
+  
+  surface <- make_raster_surface(prediction$data)
 
   scale_to_data <- csite$ui_attr$spatial_options["Scale colours to Data"] &&
     prediction$Do.Image && !grepl("-Circles$", contour)
