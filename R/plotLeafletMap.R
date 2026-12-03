@@ -62,6 +62,14 @@ leaflet_concentration_colours <- function(csite, substance, prediction) {
   list(palette = pal, colours = colours, labels = labels)
 }
 
+format_leaflet_ticks <- function(ticks) {
+  for (digits in 12:17) {
+    labels <- format(ticks, trim = TRUE, digits = digits)
+    if (!anyDuplicated(labels)) return(labels)
+  }
+  labels
+}
+
 # georeferenced selects geographic basemaps; FALSE uses the site's planar coordinates.
 create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
                                        sample_Omitted_Wells, georeferenced) {
@@ -132,6 +140,13 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     )
     xlim <- range(x, prediction$data$x)
     ylim <- range(y, prediction$data$y)
+    xticks <- pretty(xlim, n = 5)
+    xticks <- xticks[xticks >= xlim[1] & xticks <= xlim[2]]
+    yticks <- pretty(ylim, n = 5)
+    yticks <- yticks[yticks >= ylim[1] & yticks <= ylim[2]]
+    xlabels <- format_leaflet_ticks(xticks)
+    ylabels <- format_leaflet_ticks(yticks)
+    ytitle_offset <- max(70, 23 + 7 * max(nchar(ylabels), 0))
   }
   map <- map |>
     leaflet::addLegend(
@@ -139,7 +154,11 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       title = csite$ui_attr$conc_unit_selected, opacity = 0.7,
       group = "Concentration surface"
     ) |>
-    leaflet::fitBounds(xlim[1], ylim[1], xlim[2], ylim[2]) |>
+    leaflet::fitBounds(
+      xlim[1], ylim[1], xlim[2], ylim[2],
+      options = if (georeferenced) list() else
+        list(paddingTopLeft = c(ytitle_offset + 40, 30), paddingBottomRight = c(30, 75))
+    ) |>
     leaflet::addLayersControl(
       baseGroups = if (georeferenced) c("Aerial", "Street map") else character(),
       overlayGroups = "Concentration surface",
@@ -151,12 +170,58 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     map <- htmlwidgets::onRender(map, "
       function(el, x, data) {
         el.style.backgroundColor = 'white';
+        var map = this;
         var image = L.imageOverlay(data.image, data.bounds, {
           opacity: 0.7, pane: 'surface'
         });
-        this.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+        map.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+
+        map.createPane('axes');
+        map.getPane('axes').style.zIndex = 430;
+        L.rectangle(data.frame, {
+          color: '#333', weight: 1, fill: false, interactive: false, pane: 'axes'
+        }).addTo(map);
+
+        function axisLabel(position, text, labelStyle, tickStyle) {
+          var container = document.createElement('div');
+          container.style.cssText = 'position:relative;font:12px sans-serif;color:#333;pointer-events:none';
+          if (tickStyle) {
+            var tick = document.createElement('span');
+            tick.style.cssText = 'position:absolute;' + tickStyle;
+            container.appendChild(tick);
+          }
+          var label = document.createElement('span');
+          label.textContent = text;
+          label.style.cssText = 'position:absolute;white-space:nowrap;' + labelStyle;
+          container.appendChild(label);
+          L.marker(position, {
+            interactive: false, keyboard: false,
+            icon: L.divIcon({className: '', iconSize: [0, 0], iconAnchor: [0, 0], html: container.outerHTML})
+          }).addTo(map);
+        }
+        data.xticks.forEach(function(value, i) {
+          axisLabel([data.frame[0][0], value], data.xlabels[i],
+            'top:7px;left:0;transform:translateX(-50%)',
+            'top:0;left:0;height:5px;border-left:1px solid #333');
+        });
+        data.yticks.forEach(function(value, i) {
+          axisLabel([value, data.frame[0][1]], data.ylabels[i],
+            'right:8px;top:0;transform:translateY(-50%)',
+            'top:0;right:0;width:5px;border-top:1px solid #333');
+        });
+        axisLabel([data.frame[0][0], data.xmid], '',
+          'top:27px;left:0;transform:translateX(-50%)');
+        axisLabel([data.ymid, data.frame[0][1]], '',
+          'right:' + data.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
       }
-    ", data = list(image = image, bounds = bounds))
+    ", data = list(
+      image = image, bounds = bounds,
+      frame = list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])),
+      xticks = I(xticks), yticks = I(yticks),
+      xlabels = I(xlabels), ylabels = I(ylabels), ytitleOffset = ytitle_offset,
+      xmid = xlim[1] / 2 + xlim[2] / 2,
+      ymid = ylim[1] / 2 + ylim[2] / 2
+    ))
   }
   map
 }
