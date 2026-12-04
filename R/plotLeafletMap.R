@@ -70,6 +70,14 @@ format_leaflet_ticks <- function(ticks) {
   labels
 }
 
+leaflet_groundwater_contours <- function(flows) {
+  warn <- getOption("warn")
+  on.exit(options(warn = warn), add = TRUE)
+  surface <- GWSDAT.GW.Contour(flows)
+  options(warn = warn)
+  grDevices::contourLines(surface)
+}
+
 # georeferenced selects geographic basemaps; FALSE uses the site's planar coordinates.
 create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
                                        sample_Omitted_Wells, georeferenced) {
@@ -126,9 +134,12 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
 
   flow_mode <- csite$ui_attr$gw_selected
   flows <- if (UseReducedWellSet) csite$Reduced.Fitted.Data.GW.Flows else csite$GW.Flows
-  if (!is.null(csite$GW.Flows) && !is.null(flows) &&
-      !is.null(flow_mode) && flow_mode != "None") {
+  if (!is.null(csite$GW.Flows) && !is.null(flows)) {
     flows <- flows[which(flows$AggDate == timepoint), , drop = FALSE]
+  } else {
+    flows <- NULL
+  }
+  if (!is.null(flows) && !is.null(flow_mode) && flow_mode != "None") {
     if (nrow(flows) > 0) {
       flow_length <- 0.05 * sqrt(diff(prediction$Contour.xlim)^2 + diff(prediction$Contour.ylim)^2)
       magnitude <- if (flow_mode == "Same Length") rep(0.65, nrow(flows)) else flows$R
@@ -203,6 +214,40 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           }
         ", data = list(arrows = arrows))
       }
+    }
+  }
+
+  if (isTRUE(csite$ui_attr$spatial_options["Show GW Contour"]) &&
+      !is.null(flows) && nrow(flows) > 0) {
+    contours <- leaflet_groundwater_contours(flows)
+    if (length(contours) > 0) {
+      map <- leaflet::addMapPane(map, "gw-contours", zIndex = 413)
+      label_x <- label_y <- numeric(length(contours))
+      for (i in seq_along(contours)) {
+        line <- contours[[i]]
+        if (georeferenced) {
+          latlon <- xy_to_latlon(line$x, line$y, coords$LAT0[1], coords$LON0[1])
+          line$x <- latlon$LONGITUDE
+          line$y <- latlon$LATITUDE
+        }
+        map <- leaflet::addPolylines(
+          map, lng = line$x, lat = line$y, color = "black", weight = 1,
+          opacity = 1, smoothFactor = 0,
+          options = leaflet::pathOptions(pane = "gw-contours", interactive = FALSE)
+        )
+        middle <- ceiling(length(line$x) / 2)
+        label_x[i] <- line$x[middle]
+        label_y[i] <- line$y[middle]
+      }
+      map <- leaflet::addLabelOnlyMarkers(
+        map, lng = label_x, lat = label_y,
+        label = format(vapply(contours, function(line) line$level, numeric(1)), trim = TRUE),
+        labelOptions = leaflet::labelOptions(
+          permanent = TRUE, direction = "center", textOnly = TRUE,
+          style = list(color = "black", "text-shadow" = "0 0 3px white")
+        ),
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+      )
     }
   }
 
