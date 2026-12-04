@@ -34,6 +34,10 @@ getFullPlumeStats <- function(csite, substance, plume_thresh, ground_porosity,pr
 }
 
 
+is_valid_plume_threshold <- function(value) {
+  is.numeric(value) && length(value) == 1L && is.finite(value)
+}
+
 # Calculate the plume statistics including mass, area, center, and average concentration for a specific time point.
 #
 # @param csite         GWSDAT data object.
@@ -52,6 +56,9 @@ getPlumeStats <- function(csite,
                           predicted_val, 
                           plume_thresh, 
                           ground_porosity,UseReducedWellSet) {
+  if (!is_valid_plume_threshold(plume_thresh)) {
+    stop("Plume threshold must be a single finite number.")
+  }
   
   if (csite$ui_attr$conc_unit_selected == "mg/l") {plume_thresh <- plume_thresh/1000}
   if (csite$ui_attr$conc_unit_selected == "ng/l") {plume_thresh <- plume_thresh*1000}

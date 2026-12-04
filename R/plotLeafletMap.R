@@ -80,7 +80,8 @@ leaflet_groundwater_contours <- function(flows) {
 
 # georeferenced selects geographic basemaps; FALSE uses the site's planar coordinates.
 create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
-                                       sample_Omitted_Wells, georeferenced) {
+                                       sample_Omitted_Wells, georeferenced,
+                                       plume_threshold = csite$ui_attr$plume_thresh[substance]) {
   if (!is.logical(georeferenced) || length(georeferenced) != 1L || is.na(georeferenced)) {
     stop("georeferenced must be a single TRUE or FALSE value.")
   }
@@ -98,6 +99,18 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   }
 
   prediction <- interpConc(csite, substance, timepoint, UseReducedWellSet)
+  plume_stats <- NULL
+  if (isTRUE(csite$ui_attr$spatial_options["Plume Diagnostics"])) {
+    plume_stats <- getPlumeStats(
+      csite, substance, timepoint, prediction$data, plume_threshold,
+      csite$ui_attr$ground_porosity, UseReducedWellSet
+    )
+    plume_contours <- if (any(is.finite(prediction$data$z))) {
+      grDevices::contourLines(prediction$data, levels = plume_stats$conc_thresh)
+    } else {
+      list()
+    }
+  }
   if (!georeferenced &&
       (!is.numeric(prediction$data$x) || !is.numeric(prediction$data$y) ||
        length(prediction$data$x) < 2 || length(prediction$data$y) < 2 ||
@@ -253,6 +266,76 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
       )
     }
+  }
+
+  if (!is.null(plume_stats)) {
+    if (length(plume_contours) > 0) {
+      map <- leaflet::addMapPane(map, "plume-contours", zIndex = 414)
+      label_x <- label_y <- numeric(length(plume_contours))
+      for (i in seq_along(plume_contours)) {
+        line <- plume_contours[[i]]
+        if (georeferenced) {
+          latlon <- xy_to_latlon(line$x, line$y, coords$LAT0[1], coords$LON0[1])
+          line$x <- latlon$LONGITUDE
+          line$y <- latlon$LATITUDE
+        }
+        if (length(line$x) < 2 || length(line$x) != length(line$y) ||
+            any(!is.finite(line$x)) || any(!is.finite(line$y))) {
+          stop("Plume contour coordinates could not be calculated.")
+        }
+        map <- leaflet::addPolylines(
+          map, lng = line$x, lat = line$y, color = "red", weight = 2,
+          opacity = 1, smoothFactor = 0,
+          options = leaflet::pathOptions(pane = "plume-contours", interactive = FALSE)
+        )
+        middle <- ceiling(length(line$x) / 2)
+        label_x[i] <- line$x[middle]
+        label_y[i] <- line$y[middle]
+      }
+      map <- leaflet::addLabelOnlyMarkers(
+        map, lng = label_x, lat = label_y,
+        label = format(vapply(plume_contours, function(line) line$level, numeric(1)), trim = TRUE),
+        labelOptions = leaflet::labelOptions(
+          permanent = TRUE, direction = "center", textOnly = TRUE,
+          style = list(color = "red", "text-shadow" = "0 0 3px white")
+        ),
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+      )
+    }
+
+    centre_x <- plume_stats$mass_centre_x
+    centre_y <- plume_stats$mass_centre_y
+    if (!(is.na(centre_x) && is.na(centre_y))) {
+      if (georeferenced) {
+        latlon <- xy_to_latlon(centre_x, centre_y, coords$LAT0[1], coords$LON0[1])
+        centre_x <- latlon$LONGITUDE
+        centre_y <- latlon$LATITUDE
+      }
+      if (length(centre_x) != 1L || length(centre_y) != 1L ||
+          !is.finite(centre_x) || !is.finite(centre_y)) {
+        stop("Plume mass centre coordinates could not be calculated.")
+      }
+      map <- leaflet::addLabelOnlyMarkers(
+        map, lng = centre_x, lat = centre_y, label = "+",
+        labelOptions = leaflet::labelOptions(
+          permanent = TRUE, direction = "center", textOnly = TRUE, textsize = "20px",
+          style = list(color = "red", "font-weight" = "bold")
+        ),
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+      )
+    }
+    units <- PlumeUnitHandlingFunc(
+      csite$All.Data$sample_loc$coord_unit, csite$ui_attr$conc_unit_selected,
+      plume_stats$mass, plume_stats$area
+    )
+    summary <- paste0(
+      "Plume Mass=", signif(units$PlumeMass, 5), units$PlumeMassUnits,
+      "; Plume Area=", signif(units$PlumeArea, 5), units$PlumeAreaUnits
+    )
+    map <- leaflet::addControl(
+      map, html = as.character(htmltools::tags$div(summary)),
+      position = "bottomleft"
+    )
   }
 
   omitted <- UseReducedWellSet & coords$WellName %in% sample_Omitted_Wells

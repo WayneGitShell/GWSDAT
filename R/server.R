@@ -131,9 +131,9 @@ server <- function(input, output, session) {
   
   # Reactive element that will trigger inside an observer when Options are saved.
   optionsSaved <- reactive({ 
-    input$save_analyse_options
-    input$save_Colour_Key
+    list(input$save_analyse_options, input$save_Colour_Key)
   })
+  plumeSettingsChanged <- reactiveVal(0)
   
   
   
@@ -498,10 +498,15 @@ server <- function(input, output, session) {
   
   ## Update corresponding plume threshold values in UIOptions when updated in Spatial Plot. 
   observeEvent(input$plume_thresh_pd, {
+    if (!is_valid_plume_threshold(input$plume_thresh_pd)) {
+      showNotification("Plume threshold must be a single finite number.", type = "error", duration = 10)
+      return()
+    }
 
-    updateNumericInput(session,paste0("plume_thresh_",which(input$solute_select_sp==csite$ui_attr$solute_names)),value=input$plume_thresh_pd)
+    updateNumericInput(session,paste0("plume_thresh_",which(input$solute_select_sp==csite$ui_attr$solute_names)),value=unname(input$plume_thresh_pd))
     #### Make sure plume_thresh UI attr is updated - bit ugly but immediate save doesnt work as numeric input not updated immediately 
     csite$ui_attr$plume_thresh[input$solute_select_sp]<<-input$plume_thresh_pd
+    plumeSettingsChanged(plumeSettingsChanged() + 1)
 
   })
   
@@ -986,6 +991,7 @@ server <- function(input, output, session) {
 
     # React to changes in the Options panel.
     optionsSaved() 
+    plumeSettingsChanged()
 
     if (reaggregateData()) { return(NULL) }
     
@@ -1023,6 +1029,7 @@ server <- function(input, output, session) {
     
     # React to changes in the Options panel.
     optionsSaved() 
+    plumeSettingsChanged()
     
     if (reaggregateData()) { return(NULL) }
     
@@ -1050,7 +1057,7 @@ server <- function(input, output, session) {
     #                    options = layersControlOptions(collapsed = FALSE))
     #create_leaflet_map(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells))
     
-    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data))
+    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data),plume_threshold=csite$ui_attr$plume_thresh[input$solute_select_sp])
     
     
   })
@@ -3100,7 +3107,14 @@ GWWellReportModal<-function(csite){
   
   
   observeEvent(input$save_analyse_options, {
-   
+    plume_thresholds <- lapply(seq_along(csite$ui_attr$plume_thresh), function(i) {
+      input[[paste0("plume_thresh_", i)]]
+    })
+    if (!all(vapply(plume_thresholds, is_valid_plume_threshold, logical(1)))) {
+      showNotification("Plume thresholds must each be a single finite number. Options were not saved.",
+                       type = "error", duration = 10)
+      return()
+    }
 
     new_psplines_nseg <<- as.numeric(input$psplines_knots)
 
@@ -3134,15 +3148,12 @@ GWWellReportModal<-function(csite){
     }
     
     # Retrieve the plume concentration thresholds
-    num_subst <- length(csite$ui_attr$plume_thresh)
-    for (i in 1:num_subst) {
-      
-      # Create input variable name and evaluate the string as variable. 
-      input_var <- paste("input$plume_thresh_", i, sep = "")
-      csite$ui_attr$plume_thresh[i] <<- eval(parse(text = input_var))
-    }
+    csite$ui_attr$plume_thresh[] <<- unlist(plume_thresholds, use.names = FALSE)
+    updateNumericInput(session, "plume_thresh_pd",
+                       value = unname(csite$ui_attr$plume_thresh[input$solute_select_sp]))
     
     csite$ui_attr$ground_porosity <<- input$ground_porosity
+    plumeSettingsChanged(plumeSettingsChanged() + 1)
     
     shinyjs::show(id = "options_save_msg", anim = TRUE, animType = "fade")
     shinyjs::delay(2000, shinyjs::hide(id = "options_save_msg", anim = TRUE, animType = "fade"))
