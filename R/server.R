@@ -508,7 +508,7 @@ server <- function(input, output, session) {
     csite$ui_attr$plume_thresh[input$solute_select_sp]<<-input$plume_thresh_pd
     plumeSettingsChanged(plumeSettingsChanged() + 1)
 
-  })
+  }, priority = 10)
   
   observeEvent(input$solute_select_sp, {
     #updateSelectInput(session, "solute_select_ts", selected = input$solute_select_sp )
@@ -992,6 +992,7 @@ server <- function(input, output, session) {
     # React to changes in the Options panel.
     optionsSaved() 
     plumeSettingsChanged()
+    input$plume_thresh_pd
 
     if (reaggregateData()) { return(NULL) }
     
@@ -1030,6 +1031,7 @@ server <- function(input, output, session) {
     # React to changes in the Options panel.
     optionsSaved() 
     plumeSettingsChanged()
+    input$plume_thresh_pd
     
     if (reaggregateData()) { return(NULL) }
     
