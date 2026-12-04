@@ -124,6 +124,88 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     leaflet::addMapPane("surface", zIndex = 410) |>
     leaflet::addMapPane("wells", zIndex = 420)
 
+  flow_mode <- csite$ui_attr$gw_selected
+  flows <- if (UseReducedWellSet) csite$Reduced.Fitted.Data.GW.Flows else csite$GW.Flows
+  if (!is.null(csite$GW.Flows) && !is.null(flows) &&
+      !is.null(flow_mode) && flow_mode != "None") {
+    flows <- flows[which(flows$AggDate == timepoint), , drop = FALSE]
+    if (nrow(flows) > 0) {
+      flow_length <- 0.05 * sqrt(diff(prediction$Contour.xlim)^2 + diff(prediction$Contour.ylim)^2)
+      magnitude <- if (flow_mode == "Same Length") rep(0.65, nrow(flows)) else flows$R
+      if (length(flow_length) != 1L || !is.finite(flow_length) ||
+          length(magnitude) != nrow(flows) || any(!is.finite(magnitude)) ||
+          length(flows$XCoord) != nrow(flows) || length(flows$YCoord) != nrow(flows) ||
+          length(flows$RAD) != nrow(flows) ||
+          any(!is.finite(flows$XCoord)) || any(!is.finite(flows$YCoord)) ||
+          any(!is.finite(flows$RAD))) {
+        stop("Groundwater flow arrows require finite coordinates, directions and lengths.")
+      }
+      nonzero <- which(magnitude != 0 & flow_length != 0)
+      if (length(nonzero) > 0) {
+        x0 <- flows$XCoord[nonzero]
+        y0 <- flows$YCoord[nonzero]
+        x1 <- x0 + flow_length * magnitude[nonzero] * cos(flows$RAD[nonzero])
+        y1 <- y0 + flow_length * magnitude[nonzero] * sin(flows$RAD[nonzero])
+        if (georeferenced) {
+          flow_coords <- xy_to_latlon(c(x0, x1), c(y0, y1), coords$LAT0[1], coords$LON0[1])
+          n <- length(nonzero)
+          x0 <- flow_coords$LONGITUDE[seq_len(n)]
+          y0 <- flow_coords$LATITUDE[seq_len(n)]
+          x1 <- flow_coords$LONGITUDE[n + seq_len(n)]
+          y1 <- flow_coords$LATITUDE[n + seq_len(n)]
+        }
+        if (length(x0) != length(nonzero) || length(y0) != length(nonzero) ||
+            length(x1) != length(nonzero) || length(y1) != length(nonzero) ||
+            any(!is.finite(c(x0, y0, x1, y1)))) {
+          stop("Groundwater flow arrow coordinates could not be calculated.")
+        }
+        arrows <- lapply(seq_along(x0), function(i) {
+          list(start = c(y0[i], x0[i]), end = c(y1[i], x1[i]))
+        })
+        map <- leaflet::addMapPane(map, "flows", zIndex = 415)
+        map <- htmlwidgets::onRender(map, "
+          function(el, x, data) {
+            var map = this;
+            var arrows = data.arrows.map(function(arrow) {
+              return {
+                start: arrow.start, end: arrow.end,
+                line: L.polyline([arrow.start, arrow.end], {
+                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+                }).addTo(map),
+                head: L.polyline([], {
+                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+                }).addTo(map)
+              };
+            });
+            function updateHeads() {
+              arrows.forEach(function(arrow) {
+                var start = map.latLngToLayerPoint(arrow.start);
+                var end = map.latLngToLayerPoint(arrow.end);
+                var dx = end.x - start.x, dy = end.y - start.y;
+                var length = Math.sqrt(dx * dx + dy * dy);
+                if (!length) {
+                  arrow.head.setLatLngs([]);
+                  return;
+                }
+                var ux = dx / length, uy = dy / length;
+                var size = Math.min(9.6, length * 0.45);
+                var c = Math.sqrt(3) / 2, s = 0.5;
+                var left = L.point(end.x - size * (c * ux - s * uy),
+                                   end.y - size * (c * uy + s * ux));
+                var right = L.point(end.x - size * (c * ux + s * uy),
+                                    end.y - size * (c * uy - s * ux));
+                arrow.head.setLatLngs([map.layerPointToLatLng(left), arrow.end,
+                                       map.layerPointToLatLng(right)]);
+              });
+            }
+            updateHeads();
+            map.on('zoomend', updateHeads);
+          }
+        ", data = list(arrows = arrows))
+      }
+    }
+  }
+
   omitted <- UseReducedWellSet & coords$WellName %in% sample_Omitted_Wells
   valid_wells <- is.finite(x) & is.finite(y)
   show_labels <- isTRUE(csite$ui_attr$spatial_options["Show Well Labels"])
