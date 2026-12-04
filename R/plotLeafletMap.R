@@ -127,11 +127,14 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   omitted <- UseReducedWellSet & coords$WellName %in% sample_Omitted_Wells
   valid_wells <- is.finite(x) & is.finite(y)
   show_labels <- isTRUE(csite$ui_attr$spatial_options["Show Well Labels"])
+  show_values <- isTRUE(csite$ui_attr$spatial_options["Show Conc. Values"])
   bad_wells <- rep(FALSE, nrow(coords))
-  if (show_labels && prediction$Do.Image) {
+  if (show_values || (show_labels && prediction$Do.Image)) {
     fitted <- if (UseReducedWellSet) csite$Reduced.Fitted.Data else csite$Fitted.Data
     observations <- fitted[[substance]]$Cont.Data
     observations <- observations[which(observations$AggDate == timepoint), , drop = FALSE]
+  }
+  if (show_labels && prediction$Do.Image) {
     residual <- log(observations$Result.Corr.ND) - log(observations$ModelPred)
     bad_wells <- coords$WellName %in% observations$WellName[which(residual > 1.75)]
   }
@@ -152,6 +155,59 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         ),
         options = leaflet::pathOptions(pane = "wells")
       )
+    }
+  }
+
+  samples <- csite$All.Data$Cont.Data
+  samples <- samples[which(as.character(samples$Constituent) == substance &
+                             samples$AggDate == timepoint), , drop = FALSE]
+  sample_wells <- match(samples$WellName, coords$WellName)
+  if (anyNA(sample_wells)) {
+    stop("Concentration observations contain wells without site coordinates.")
+  }
+  sample_values <- format_spatial_results(samples$Result, samples$ND, csite$ui_attr$conc_unit_selected)
+  samples_by_well <- split(seq_len(nrow(samples)), sample_wells)
+  hover_labels <- vapply(seq_len(nrow(coords)), function(i) {
+    sample_indices <- samples_by_well[[as.character(i)]]
+    details <- if (length(sample_indices) == 0) {
+      "No samples at this time point."
+    } else {
+      paste0("Sampled: ", format(samples$SampleDate[sample_indices], "%d-%b-%Y"),
+             "\nConcentration: ", sample_values[sample_indices], " ",
+             csite$ui_attr$conc_unit_selected, collapse = "\n")
+    }
+    paste0("Well: ", coords$WellName[i], "\n", details)
+  }, character(1))
+  if (any(valid_wells)) {
+    map <- leaflet::addCircleMarkers(
+      map, lng = x[valid_wells], lat = y[valid_wells], radius = 7,
+      stroke = FALSE, fillOpacity = 0, label = hover_labels[valid_wells],
+      labelOptions = leaflet::labelOptions(
+        direction = "right", style = list("white-space" = "pre")
+      ),
+      options = leaflet::pathOptions(pane = "wells")
+    )
+  }
+  if (show_values && nrow(observations) > 0) {
+    well_index <- match(observations$WellName, coords$WellName)
+    if (anyNA(well_index)) {
+      stop("Concentration observations contain wells without site coordinates.")
+    }
+    values <- format_spatial_results(observations$Result, observations$ND, csite$ui_attr$conc_unit_selected)
+    for (nd in c(FALSE, TRUE)) {
+      selected <- which(!is.na(observations$ND) & observations$ND == nd &
+                          !is.na(values) & valid_wells[well_index])
+      if (length(selected) > 0) {
+        map <- leaflet::addLabelOnlyMarkers(
+          map, lng = x[well_index[selected]], lat = y[well_index[selected]],
+          label = values[selected],
+          labelOptions = leaflet::labelOptions(
+            permanent = TRUE, direction = "top", textOnly = TRUE,
+            offset = c(0, 0), style = list(color = if (nd) "black" else "red")
+          ),
+          options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+        )
+      }
     }
   }
   if (georeferenced) {

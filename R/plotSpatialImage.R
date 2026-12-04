@@ -1,5 +1,14 @@
-
-
+format_spatial_results <- function(result, nd, unit) {
+  result <- as.character(result)
+  if (unit %in% c("mg/l", "ng/l")) {
+    result <- gsub("ND<|<", "", result)
+    is_concentration <- tolower(result) != "napl"
+    values <- as.numeric(result[is_concentration])
+    result[is_concentration] <- as.character(if (unit == "mg/l") values / 1000 else values * 1000)
+    result[nd] <- paste0("ND<", result[nd])
+  }
+  result
+}
 
 plotSpatialImage <- function(csite, substance, timepoint = NULL, app_log = NULL,UseReducedWellSet,sample_Omitted_Wells) {
   #print("* in plotSpatialImage()")
@@ -96,23 +105,13 @@ plotSpatialImage_main <- function(csite, substance = " ", timepoint = NULL,
   if (csite$ui_attr$conc_unit_selected == "mg/l") {
     
     temp.Cont.Data$Result.Corr.ND <- temp.Cont.Data$Result.Corr.ND/1000
-    temp.res <- as.character(temp.Cont.Data$Result)
-    temp.res <- gsub("ND<|<","",temp.res)
-    temp.res[tolower(temp.res) != "napl"] <- as.character(as.numeric(temp.res[tolower(temp.res) != "napl"])/1000)
-    temp.res[temp.Cont.Data$ND] <- paste("ND<",temp.res[temp.Cont.Data$ND],sep = "")
-    temp.Cont.Data$Result <- temp.res
-    rm(temp.res)
+    temp.Cont.Data$Result <- format_spatial_results(temp.Cont.Data$Result, temp.Cont.Data$ND, "mg/l")
   }
   
   if (csite$ui_attr$conc_unit_selected == "ng/l") {
     
     temp.Cont.Data$Result.Corr.ND <- temp.Cont.Data$Result.Corr.ND*1000
-    temp.res <- as.character(temp.Cont.Data$Result)
-    temp.res <- gsub("ND<|<","",temp.res)
-    temp.res[tolower(temp.res) != "napl"] <- as.character(as.numeric(temp.res[tolower(temp.res) != "napl"])*1000)
-    temp.res[temp.Cont.Data$ND] <- paste("ND<",temp.res[temp.Cont.Data$ND],sep = "")
-    temp.Cont.Data$Result <- temp.res
-    rm(temp.res)
+    temp.Cont.Data$Result <- format_spatial_results(temp.Cont.Data$Result, temp.Cont.Data$ND, "ng/l")
   }
 
   #
