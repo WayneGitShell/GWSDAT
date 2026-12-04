@@ -230,6 +230,10 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           line$x <- latlon$LONGITUDE
           line$y <- latlon$LATITUDE
         }
+        if (length(line$x) < 2 || length(line$x) != length(line$y) ||
+            any(!is.finite(line$x)) || any(!is.finite(line$y))) {
+          stop("Groundwater contour coordinates could not be calculated.")
+        }
         map <- leaflet::addPolylines(
           map, lng = line$x, lat = line$y, color = "black", weight = 1,
           opacity = 1, smoothFactor = 0,
