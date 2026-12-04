@@ -123,6 +123,37 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   map <- map |>
     leaflet::addMapPane("surface", zIndex = 410) |>
     leaflet::addMapPane("wells", zIndex = 420)
+
+  omitted <- UseReducedWellSet & coords$WellName %in% sample_Omitted_Wells
+  valid_wells <- is.finite(x) & is.finite(y)
+  show_labels <- isTRUE(csite$ui_attr$spatial_options["Show Well Labels"])
+  bad_wells <- rep(FALSE, nrow(coords))
+  if (show_labels && prediction$Do.Image) {
+    fitted <- if (UseReducedWellSet) csite$Reduced.Fitted.Data else csite$Fitted.Data
+    observations <- fitted[[substance]]$Cont.Data
+    observations <- observations[which(observations$AggDate == timepoint), , drop = FALSE]
+    residual <- log(observations$Result.Corr.ND) - log(observations$ModelPred)
+    bad_wells <- coords$WellName %in% observations$WellName[which(residual > 1.75)]
+  }
+  label_colour <- ifelse(bad_wells, "red", ifelse(omitted, "grey", "black"))
+  well_labels <- as.character(coords$WellName)
+  well_labels[bad_wells] <- paste0("<", well_labels[bad_wells], ">")
+  for (colour in c("black", "grey", "red")) {
+    selected <- valid_wells & label_colour == colour
+    if (any(selected)) {
+      map <- leaflet::addCircleMarkers(
+        map, lng = x[selected], lat = y[selected], radius = 4,
+        color = ifelse(omitted[selected], "grey", "black"),
+        stroke = FALSE, fillOpacity = 1,
+        label = if (show_labels) well_labels[selected] else NULL,
+        labelOptions = leaflet::labelOptions(
+          permanent = TRUE, direction = "bottom", textOnly = TRUE,
+          offset = c(0, -3), style = list(color = colour)
+        ),
+        options = leaflet::pathOptions(pane = "wells")
+      )
+    }
+  }
   if (georeferenced) {
     map <- leaflet::addRasterImage(
       map, surface, colors = colour_key$palette, group = "Concentration surface",
@@ -226,12 +257,12 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   map
 }
 
-create_leaflet_map <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
-  create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
-                             sample_Omitted_Wells, georeferenced = TRUE)
-}
-
-create_leaflet_map_cartesian <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
-  create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
-                             sample_Omitted_Wells, georeferenced = FALSE)
-}
+# create_leaflet_map <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
+#   create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
+#                              sample_Omitted_Wells, georeferenced = TRUE)
+# }
+# 
+# create_leaflet_map_cartesian <- function(csite, substance, timepoint, UseReducedWellSet, sample_Omitted_Wells) {
+#   create_leaflet_map_unified(csite, substance, timepoint, UseReducedWellSet,
+#                              sample_Omitted_Wells, georeferenced = FALSE)
+# }
