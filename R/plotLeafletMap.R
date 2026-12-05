@@ -24,6 +24,38 @@ make_raster_surface <- function(dat, crs = "+init=epsg:4326") {
   r
 }
 
+sharpen_leaflet_surface <- function(surface, factor = 5L) {
+  nr <- nrow(surface)
+  nc <- ncol(surface)
+  values <- matrix(raster::values(surface), nrow = nr, ncol = nc, byrow = TRUE)
+  x <- pmin(nc, pmax(1, (seq_len(nc * factor) - 0.5) / factor + 0.5))
+  y <- pmin(nr, pmax(1, (seq_len(nr * factor) - 0.5) / factor + 0.5))
+  x0 <- floor(x)
+  y0 <- floor(y)
+  x1 <- pmin(x0 + 1L, nc)
+  y1 <- pmin(y0 + 1L, nr)
+  dx <- x - x0
+  dy <- y - y0
+
+  weighted <- matrix(0, length(y), length(x))
+  total_weight <- weighted
+  for (row in 0:1) {
+    for (col in 0:1) {
+      samples <- values[if (row == 0) y0 else y1, if (col == 0) x0 else x1, drop = FALSE]
+      weights <- outer(if (row == 0) 1 - dy else dy, if (col == 0) 1 - dx else dx)
+      weights[is.na(samples)] <- 0
+      samples[is.na(samples)] <- 0
+      weighted <- weighted + samples * weights
+      total_weight <- total_weight + weights
+    }
+  }
+  interpolated <- weighted / total_weight
+  # Keep the original footprint; missing neighbours must not erase valid edge cells.
+  interpolated[is.na(values[round(y), round(x), drop = FALSE])] <- NA_real_
+  result <- raster::disaggregate(surface, fact = factor)
+  raster::setValues(result, as.vector(t(interpolated)))
+}
+
 leaflet_concentration_colours <- function(csite, substance, prediction) {
   contour <- csite$ui_attr$contour_selected
   scale_to_data <- csite$ui_attr$spatial_options["Scale colours to Data"] &&
@@ -432,6 +464,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     xlim <- c(min(x, na.rm = TRUE) - 0.00015, max(x, na.rm = TRUE) + 0.00015)
     ylim <- c(min(y, na.rm = TRUE) - 0.00012, max(y, na.rm = TRUE) + 0.00012)
   } else {
+    surface <- sharpen_leaflet_surface(surface)
     pixels <- as.raw(grDevices::col2rgb(colour_key$palette(raster::values(surface)), alpha = TRUE))
     dim(pixels) <- c(4, ncol(surface), nrow(surface))
     image <- xfun::base64_uri(png::writePNG(pixels), "image/png")
