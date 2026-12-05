@@ -91,7 +91,7 @@ leaflet_concentration_colours <- function(csite, substance, prediction) {
   pal <- leaflet::colorBin(colours, bins = levels, right = TRUE, na.color = "#00000000")
   labels <- paste(head(levels, -1), tail(levels, -1), sep = " - ")
   if (!scale_to_data) labels[length(labels)] <- paste0("> ", levels[length(levels) - 1])
-  list(palette = pal, colours = colours, labels = labels)
+  list(palette = pal, colours = colours, labels = labels, levels = levels)
 }
 
 format_leaflet_ticks <- function(ticks) {
@@ -121,6 +121,9 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   x <- coords$XCoord
   y <- coords$YCoord
   contour <- csite$ui_attr$contour_selected
+  circle_plot <- contour %in% c("Conc-Terrain-Circles", "Conc-Topo-Circles",
+                                "Conc-GreyScale-Circles")
+  concentration_group <- if (circle_plot) "Concentration circles" else "Concentration surface"
   if (contour == "NAPL-Circles") {
     stop("The concentration raster cannot use the NAPL thickness colour key.")
   }
@@ -137,7 +140,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       csite, substance, timepoint, prediction$data, plume_threshold,
       csite$ui_attr$ground_porosity, UseReducedWellSet
     )
-    plume_contours <- if (any(is.finite(prediction$data$z))) {
+    plume_contours <- if (!circle_plot && any(is.finite(prediction$data$z))) {
       grDevices::contourLines(prediction$data, levels = plume_stats$conc_thresh)
     } else {
       list()
@@ -158,7 +161,9 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     y <- coords$LATITUDE
   }
 
-  surface <- make_raster_surface(prediction$data, crs = if (georeferenced) "+init=epsg:4326" else NA_character_)
+  if (!circle_plot) {
+    surface <- make_raster_surface(prediction$data, crs = if (georeferenced) "+init=epsg:4326" else NA_character_)
+  }
   colour_key <- leaflet_concentration_colours(csite, substance, prediction)
   options <- if (georeferenced) {
     leaflet::leafletOptions(zoomControl = TRUE, preferCanvas = TRUE)
@@ -375,12 +380,12 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   show_labels <- isTRUE(csite$ui_attr$spatial_options["Show Well Labels"])
   show_values <- isTRUE(csite$ui_attr$spatial_options["Show Conc. Values"])
   bad_wells <- rep(FALSE, nrow(coords))
-  if (show_values || (show_labels && prediction$Do.Image)) {
+  if (circle_plot || show_values || (show_labels && prediction$Do.Image)) {
     fitted <- if (UseReducedWellSet) csite$Reduced.Fitted.Data else csite$Fitted.Data
     observations <- fitted[[substance]]$Cont.Data
     observations <- observations[which(observations$AggDate == timepoint), , drop = FALSE]
   }
-  if (show_labels && prediction$Do.Image) {
+  if (show_labels && prediction$Do.Image && !circle_plot) {
     residual <- log(observations$Result.Corr.ND) - log(observations$ModelPred)
     bad_wells <- coords$WellName %in% observations$WellName[which(residual > 1.75)]
   }
@@ -391,7 +396,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     selected <- valid_wells & label_colour == colour
     if (any(selected)) {
       map <- leaflet::addCircleMarkers(
-        map, lng = x[selected], lat = y[selected], radius = 4,
+        map, lng = x[selected], lat = y[selected], radius = if (circle_plot) 2 else 4,
         color = ifelse(omitted[selected], "grey", "black"),
         stroke = FALSE, fillOpacity = 1,
         label = if (show_labels) well_labels[selected] else NULL,
@@ -456,22 +461,65 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       }
     }
   }
-  if (georeferenced) {
-    map <- leaflet::addRasterImage(
-      map, surface, colors = colour_key$palette, group = "Concentration surface",
-      opacity = 0.7, options = leaflet::gridOptions(pane = "surface")
+  if (circle_plot && nrow(observations) > 0) {
+    concentration <- observations$Result.Corr.ND
+    displayed_concentration <- switch(csite$ui_attr$conc_unit_selected,
+      "mg/l" = concentration / 1000,
+      "ng/l" = concentration * 1000,
+      concentration
     )
+    size_factor <- if (csite$ui_attr$conc_unit_selected %in% c("mg/l", "ng/l")) 0.5 else 0.8
+    selected <- which(is.finite(concentration) & concentration >= 0 &
+                        is.finite(observations$XCoord) & is.finite(observations$YCoord))
+    if (length(selected) > 0) {
+      sizes <- pmax(1.5, size_factor * log(concentration[selected]))
+      circle_order <- order(sizes, decreasing = TRUE)
+      selected <- selected[circle_order]
+      sizes <- sizes[circle_order]
+      bins <- as.integer(cut(displayed_concentration[selected], breaks = colour_key$levels))
+      fills <- colour_key$colours[bins]
+      fills[is.na(fills)] <- "transparent"
+      circle_x <- observations$XCoord[selected]
+      circle_y <- observations$YCoord[selected]
+      if (georeferenced) {
+        circle_coords <- xy_to_latlon(circle_x, circle_y, coords$LAT0[1], coords$LON0[1])
+        circle_x <- circle_coords$LONGITUDE
+        circle_y <- circle_coords$LATITUDE
+      }
+      if (length(circle_x) != length(selected) || length(circle_y) != length(selected) ||
+          any(!is.finite(circle_x)) || any(!is.finite(circle_y))) {
+        stop("Concentration circle coordinates could not be calculated.")
+      }
+      # Match the default 72-dpi spatial image's pch circle size in CSS pixels.
+      map <- leaflet::addCircleMarkers(
+        map, lng = circle_x, lat = circle_y, radius = 2.7 * sizes,
+        group = concentration_group, color = "black", weight = 1, opacity = 1,
+        fillColor = fills, fillOpacity = 1,
+        options = leaflet::pathOptions(pane = "surface", interactive = FALSE)
+      )
+    }
+  }
+  image <- bounds <- NULL
+  if (georeferenced) {
+    if (!circle_plot) {
+      map <- leaflet::addRasterImage(
+        map, surface, colors = colour_key$palette, group = concentration_group,
+        opacity = 0.7, options = leaflet::gridOptions(pane = "surface")
+      )
+    }
     xlim <- c(min(x, na.rm = TRUE) - 0.00015, max(x, na.rm = TRUE) + 0.00015)
     ylim <- c(min(y, na.rm = TRUE) - 0.00012, max(y, na.rm = TRUE) + 0.00012)
   } else {
-    surface <- sharpen_leaflet_surface(surface)
-    pixels <- as.raw(grDevices::col2rgb(colour_key$palette(raster::values(surface)), alpha = TRUE))
-    dim(pixels) <- c(4, ncol(surface), nrow(surface))
-    image <- xfun::base64_uri(png::writePNG(pixels), "image/png")
-    bounds <- list(
-      list(raster::ymin(surface), raster::xmin(surface)),
-      list(raster::ymax(surface), raster::xmax(surface))
-    )
+    if (!circle_plot) {
+      surface <- sharpen_leaflet_surface(surface)
+      pixels <- as.raw(grDevices::col2rgb(colour_key$palette(raster::values(surface)), alpha = TRUE))
+      dim(pixels) <- c(4, ncol(surface), nrow(surface))
+      image <- xfun::base64_uri(png::writePNG(pixels), "image/png")
+      bounds <- list(
+        list(raster::ymin(surface), raster::xmin(surface)),
+        list(raster::ymax(surface), raster::xmax(surface))
+      )
+    }
     xlim <- range(x, prediction$data$x)
     ylim <- range(y, prediction$data$y)
     xticks <- pretty(xlim, n = 5)
@@ -485,8 +533,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   map <- map |>
     leaflet::addLegend(
       colors = colour_key$colours, labels = colour_key$labels,
-      title = csite$ui_attr$conc_unit_selected, opacity = 0.7,
-      group = "Concentration surface"
+      title = csite$ui_attr$conc_unit_selected, opacity = if (circle_plot) 1 else 0.7,
+      group = concentration_group
     ) |>
     leaflet::fitBounds(
       xlim[1], ylim[1], xlim[2], ylim[2],
@@ -495,7 +543,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     ) |>
     leaflet::addLayersControl(
       baseGroups = if (georeferenced) c("Aerial", "Street map") else character(),
-      overlayGroups = "Concentration surface",
+      overlayGroups = concentration_group,
       options = leaflet::layersControlOptions(collapsed = FALSE)
     )
 
@@ -505,10 +553,12 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       function(el, x, data) {
         el.style.backgroundColor = 'white';
         var map = this;
-        var image = L.imageOverlay(data.image, data.bounds, {
-          opacity: 0.7, pane: 'surface'
-        });
-        map.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+        if (data.image) {
+          var image = L.imageOverlay(data.image, data.bounds, {
+            opacity: 0.7, pane: 'surface'
+          });
+          map.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+        }
 
         map.createPane('axes');
         map.getPane('axes').style.zIndex = 430;
