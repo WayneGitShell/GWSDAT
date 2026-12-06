@@ -94,6 +94,27 @@ leaflet_concentration_colours <- function(csite, substance, prediction) {
   list(palette = pal, colours = colours, labels = labels, levels = levels)
 }
 
+leaflet_napl_colours <- function(csite) {
+  napl_data <- csite$All.Data$NAPL.Thickness.Data
+  if (is.null(napl_data)) {
+    stop("NAPL thickness data are unavailable for the NAPL-Circles plot.")
+  }
+  levels <- attr(napl_data, "lev_cuts")
+  if (!is.numeric(levels) || length(levels) < 2L ||
+      any(!is.finite(levels)) || any(diff(levels) <= 0)) {
+    stop("NAPL thickness colour breaks must be finite and strictly increasing.")
+  }
+  colours <- grDevices::heat.colors(length(levels) - 1L)
+  labels <- paste(head(levels, -1), tail(levels, -1), sep = " - ")
+  labels[length(labels)] <- paste0("> ", levels[length(levels) - 1L])
+  list(
+    colours = colours,
+    labels = labels,
+    levels = levels,
+    title = paste0("NAPL Thickness (", csite$All.Data$NAPL.Units, ")")
+  )
+}
+
 format_leaflet_ticks <- function(ticks) {
   for (digits in 12:17) {
     labels <- format(ticks, trim = TRUE, digits = digits)
@@ -121,11 +142,35 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   x <- coords$XCoord
   y <- coords$YCoord
   contour <- csite$ui_attr$contour_selected
-  circle_plot <- contour %in% c("Conc-Terrain-Circles", "Conc-Topo-Circles",
-                                "Conc-GreyScale-Circles")
-  concentration_group <- if (circle_plot) "Concentration circles" else "Concentration surface"
-  if (contour == "NAPL-Circles") {
-    stop("The concentration raster cannot use the NAPL thickness colour key.")
+  napl_plot <- identical(contour, "NAPL-Circles")
+  concentration_circle_plot <- contour %in% c(
+    "Conc-Terrain-Circles", "Conc-Topo-Circles", "Conc-GreyScale-Circles"
+  )
+  circle_plot <- concentration_circle_plot || napl_plot
+  concentration_group <- if (napl_plot) {
+    "NAPL circles"
+  } else if (circle_plot) {
+    "Concentration circles"
+  } else {
+    "Concentration surface"
+  }
+  napl_data <- NULL
+  napl_observations <- NULL
+  napl_wells <- character()
+  if (napl_plot) {
+    napl_data <- csite$All.Data$NAPL.Thickness.Data
+    if (is.null(napl_data)) {
+      stop("NAPL thickness data are unavailable for the NAPL-Circles plot.")
+    }
+    required_columns <- c("AggDate", "Result.Corr.ND", "XCoord", "YCoord", "WellName")
+    if (!all(required_columns %in% names(napl_data)) ||
+        !is.numeric(napl_data$Result.Corr.ND) ||
+        !is.numeric(napl_data$XCoord) || !is.numeric(napl_data$YCoord)) {
+      stop("NAPL thickness data must contain numeric values and coordinates.")
+    }
+    napl_observations <- napl_data[napl_data$AggDate == timepoint, , drop = FALSE]
+    napl_wells <- attr(napl_data, "NAPL.Wells")
+    if (is.null(napl_wells)) napl_wells <- unique(as.character(napl_data$WellName))
   }
   if (!georeferenced &&
       (!is.numeric(x) || !is.numeric(y) || length(x) == 0 ||
@@ -164,7 +209,11 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   if (!circle_plot) {
     surface <- make_raster_surface(prediction$data, crs = if (georeferenced) "+init=epsg:4326" else NA_character_)
   }
-  colour_key <- leaflet_concentration_colours(csite, substance, prediction)
+  colour_key <- if (napl_plot) {
+    leaflet_napl_colours(csite)
+  } else {
+    leaflet_concentration_colours(csite, substance, prediction)
+  }
   options <- if (georeferenced) {
     leaflet::leafletOptions(zoomControl = TRUE, preferCanvas = TRUE)
   } else {
@@ -392,12 +441,46 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   label_colour <- ifelse(bad_wells, "red", ifelse(omitted, "grey", "black"))
   well_labels <- as.character(coords$WellName)
   well_labels[bad_wells] <- paste0("<", well_labels[bad_wells], ">")
+
+  if (napl_plot && nrow(napl_observations) > 0) {
+    values <- napl_observations$Result.Corr.ND
+    bins <- as.integer(cut(values, breaks = colour_key$levels))
+    selected <- which(
+      is.finite(values) & is.finite(napl_observations$XCoord) &
+        is.finite(napl_observations$YCoord) & !is.na(bins)
+    )
+    if (length(selected) > 0) {
+      sizes <- 1.5 + bins[selected] / 2
+      circle_order <- order(sizes, decreasing = TRUE)
+      selected <- selected[circle_order]
+      sizes <- sizes[circle_order]
+      circle_x <- napl_observations$XCoord[selected]
+      circle_y <- napl_observations$YCoord[selected]
+      if (georeferenced) {
+        circle_coords <- xy_to_latlon(circle_x, circle_y, coords$LAT0[1], coords$LON0[1])
+        circle_x <- circle_coords$LONGITUDE
+        circle_y <- circle_coords$LATITUDE
+      }
+      if (length(circle_x) != length(selected) || length(circle_y) != length(selected) ||
+          any(!is.finite(circle_x)) || any(!is.finite(circle_y))) {
+        stop("NAPL circle coordinates could not be calculated.")
+      }
+      map <- leaflet::addCircleMarkers(
+        map, lng = circle_x, lat = circle_y, radius = 2.7 * sizes,
+        group = concentration_group, color = "black", weight = 1, opacity = 1,
+        fillColor = colour_key$colours[bins[selected]], fillOpacity = 1,
+        options = leaflet::pathOptions(pane = "surface", interactive = FALSE)
+      )
+    }
+  }
+
   for (colour in c("black", "grey", "red")) {
     selected <- valid_wells & label_colour == colour
     if (any(selected)) {
       map <- leaflet::addCircleMarkers(
-        map, lng = x[selected], lat = y[selected], radius = if (circle_plot) 2 else 4,
-        color = ifelse(omitted[selected], "grey", "black"),
+        map, lng = x[selected], lat = y[selected], radius = 2,
+        color = ifelse(napl_plot & coords$WellName[selected] %in% napl_wells,
+                       "red", ifelse(omitted[selected], "grey", "black")),
         stroke = FALSE, fillOpacity = 1,
         label = if (show_labels) well_labels[selected] else NULL,
         labelOptions = leaflet::labelOptions(
@@ -419,7 +502,18 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   sample_values <- format_spatial_results(samples$Result, samples$ND, csite$ui_attr$conc_unit_selected)
   samples_by_well <- split(seq_len(nrow(samples)), sample_wells)
   hover_labels <- vapply(seq_len(nrow(coords)), function(i) {
-    sample_indices <- samples_by_well[[as.character(i)]]
+    sample_index <- as.character(i)
+    sample_indices <- if (sample_index %in% names(samples_by_well)) {
+      samples_by_well[[sample_index]]
+    } else {
+      integer()
+    }
+    napl_indices <- if (napl_plot) {
+      which(as.character(napl_observations$WellName) == as.character(coords$WellName[i]) &
+              is.finite(napl_observations$Result.Corr.ND))
+    } else {
+      integer()
+    }
     details <- if (length(sample_indices) == 0) {
       "No samples at this time point."
     } else {
@@ -427,7 +521,20 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
              "\nConcentration: ", sample_values[sample_indices], " ",
              csite$ui_attr$conc_unit_selected, collapse = "\n")
     }
-    paste0("Well: ", coords$WellName[i], "\n", details)
+    napl_details <- if (length(napl_indices) > 0) {
+      paste0(
+        "\n",
+        paste0(
+          "NAPL Thickness: ",
+          format(napl_observations$Result.Corr.ND[napl_indices], trim = TRUE),
+          " ", csite$All.Data$NAPL.Units,
+          collapse = "\n"
+        )
+      )
+    } else {
+      ""
+    }
+    paste0("Well: ", coords$WellName[i], "\n", details, napl_details)
   }, character(1))
   if (any(valid_wells)) {
     map <- leaflet::addCircleMarkers(
@@ -461,7 +568,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       }
     }
   }
-  if (circle_plot && nrow(observations) > 0) {
+  if (concentration_circle_plot && nrow(observations) > 0) {
     concentration <- observations$Result.Corr.ND
     displayed_concentration <- switch(csite$ui_attr$conc_unit_selected,
       "mg/l" = concentration / 1000,
@@ -522,6 +629,10 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     }
     xlim <- range(x, prediction$data$x)
     ylim <- range(y, prediction$data$y)
+    x_padding <- 0.05 * diff(xlim)
+    y_padding <- 0.05 * diff(ylim)
+    xlim <- xlim + c(-x_padding, x_padding)
+    ylim <- ylim + c(-y_padding, y_padding)
     xticks <- pretty(xlim, n = 5)
     xticks <- xticks[xticks >= xlim[1] & xticks <= xlim[2]]
     yticks <- pretty(ylim, n = 5)
@@ -533,7 +644,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   map <- map |>
     leaflet::addLegend(
       colors = colour_key$colours, labels = colour_key$labels,
-      title = csite$ui_attr$conc_unit_selected, opacity = if (circle_plot) 1 else 0.7,
+      title = if (napl_plot) colour_key$title else csite$ui_attr$conc_unit_selected,
+      opacity = if (circle_plot) 1 else 0.7,
       group = concentration_group
     ) |>
     leaflet::fitBounds(
