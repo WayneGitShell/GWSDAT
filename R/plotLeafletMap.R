@@ -219,7 +219,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   } else {
     leaflet::leafletOptions(
       crs = leaflet::leafletCRS(crsClass = "L.CRS.Simple"),
-      minZoom = -100, maxZoom = 100, zoomControl = TRUE, preferCanvas = TRUE)
+      minZoom = -100, maxZoom = 100, zoomSnap = 0.1, zoomDelta = 0.1,
+      zoomControl = TRUE, preferCanvas = TRUE)
   }
   map <- leaflet::leaflet(options = options)
   if (georeferenced) {
