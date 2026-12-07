@@ -134,7 +134,8 @@ leaflet_groundwater_contours <- function(flows) {
 # georeferenced selects geographic basemaps; FALSE uses the site's planar coordinates.
 create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
                                        sample_Omitted_Wells, georeferenced,
-                                       plume_threshold = csite$ui_attr$plume_thresh[substance]) {
+                                       plume_threshold = csite$ui_attr$plume_thresh[substance],
+                                       proxy = NULL, session = NULL) {
   if (!is.logical(georeferenced) || length(georeferenced) != 1L || is.na(georeferenced)) {
     stop("georeferenced must be a single TRUE or FALSE value.")
   }
@@ -222,15 +223,28 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       minZoom = -100, maxZoom = 100, zoomSnap = 0.1, zoomDelta = 0.1,
       zoomControl = TRUE, preferCanvas = TRUE)
   }
-  map <- leaflet::leaflet(options = options)
-  if (georeferenced) {
+  is_proxy <- !is.null(proxy)
+  map <- if (is_proxy) {
+    leaflet::clearGroup(proxy, "time-dependent") |>
+      leaflet::clearGroup(concentration_group) |>
+      leaflet::removeControl("concentration-legend") |>
+      leaflet::removeControl("plume-summary")
+  } else {
+    leaflet::leaflet(options = options)
+  }
+  if (georeferenced && !is_proxy) {
     map <- map |>
       leaflet::addProviderTiles(leaflet::providers$Esri.WorldImagery, group = "Aerial") |>
       leaflet::addProviderTiles(leaflet::providers$OpenStreetMap, group = "Street map")
   }
-  map <- map |>
-    leaflet::addMapPane("surface", zIndex = 410) |>
-    leaflet::addMapPane("wells", zIndex = 420)
+  if (!is_proxy) {
+    map <- map |>
+      leaflet::addMapPane("surface", zIndex = 410) |>
+      leaflet::addMapPane("gw-contours", zIndex = 413) |>
+      leaflet::addMapPane("plume-contours", zIndex = 414) |>
+      leaflet::addMapPane("flows", zIndex = 415) |>
+      leaflet::addMapPane("wells", zIndex = 420)
+  }
 
   flow_mode <- csite$ui_attr$gw_selected
   flows <- if (UseReducedWellSet) csite$Reduced.Fitted.Data.GW.Flows else csite$GW.Flows
@@ -239,6 +253,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   } else {
     flows <- NULL
   }
+  flow_arrows <- list()
   if (!is.null(flows) && !is.null(flow_mode) && flow_mode != "None") {
     if (nrow(flows) > 0) {
       flow_length <- 0.05 * sqrt(diff(prediction$Contour.xlim)^2 + diff(prediction$Contour.ylim)^2)
@@ -270,49 +285,9 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             any(!is.finite(c(x0, y0, x1, y1)))) {
           stop("Groundwater flow arrow coordinates could not be calculated.")
         }
-        arrows <- lapply(seq_along(x0), function(i) {
+        flow_arrows <- lapply(seq_along(x0), function(i) {
           list(start = c(y0[i], x0[i]), end = c(y1[i], x1[i]))
         })
-        map <- leaflet::addMapPane(map, "flows", zIndex = 415)
-        map <- htmlwidgets::onRender(map, "
-          function(el, x, data) {
-            var map = this;
-            var arrows = data.arrows.map(function(arrow) {
-              return {
-                start: arrow.start, end: arrow.end,
-                line: L.polyline([arrow.start, arrow.end], {
-                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
-                }).addTo(map),
-                head: L.polyline([], {
-                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
-                }).addTo(map)
-              };
-            });
-            function updateHeads() {
-              arrows.forEach(function(arrow) {
-                var start = map.latLngToLayerPoint(arrow.start);
-                var end = map.latLngToLayerPoint(arrow.end);
-                var dx = end.x - start.x, dy = end.y - start.y;
-                var length = Math.sqrt(dx * dx + dy * dy);
-                if (!length) {
-                  arrow.head.setLatLngs([]);
-                  return;
-                }
-                var ux = dx / length, uy = dy / length;
-                var size = Math.min(9.6, length * 0.45);
-                var c = Math.sqrt(3) / 2, s = 0.5;
-                var left = L.point(end.x - size * (c * ux - s * uy),
-                                   end.y - size * (c * uy + s * ux));
-                var right = L.point(end.x - size * (c * ux + s * uy),
-                                    end.y - size * (c * uy - s * ux));
-                arrow.head.setLatLngs([map.layerPointToLatLng(left), arrow.end,
-                                       map.layerPointToLatLng(right)]);
-              });
-            }
-            updateHeads();
-            map.on('zoomend', updateHeads);
-          }
-        ", data = list(arrows = arrows))
       }
     }
   }
@@ -321,7 +296,6 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       !is.null(flows) && nrow(flows) > 0) {
     contours <- leaflet_groundwater_contours(flows)
     if (length(contours) > 0) {
-      map <- leaflet::addMapPane(map, "gw-contours", zIndex = 413)
       label_x <- label_y <- numeric(length(contours))
       for (i in seq_along(contours)) {
         line <- contours[[i]]
@@ -336,7 +310,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         }
         map <- leaflet::addPolylines(
           map, lng = line$x, lat = line$y, color = "black", weight = 1,
-          opacity = 1, smoothFactor = 0,
+          opacity = 1, smoothFactor = 0, group = "time-dependent",
           options = leaflet::pathOptions(pane = "gw-contours", interactive = FALSE)
         )
         middle <- ceiling(length(line$x) / 2)
@@ -350,14 +324,14 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           permanent = TRUE, direction = "center", textOnly = TRUE,
           style = list(color = "black", "text-shadow" = "0 0 3px white")
         ),
-        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE),
+        group = "time-dependent"
       )
     }
   }
 
   if (!is.null(plume_stats)) {
     if (length(plume_contours) > 0) {
-      map <- leaflet::addMapPane(map, "plume-contours", zIndex = 414)
       label_x <- label_y <- numeric(length(plume_contours))
       for (i in seq_along(plume_contours)) {
         line <- plume_contours[[i]]
@@ -372,7 +346,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         }
         map <- leaflet::addPolylines(
           map, lng = line$x, lat = line$y, color = "red", weight = 2,
-          opacity = 1, smoothFactor = 0,
+          opacity = 1, smoothFactor = 0, group = "time-dependent",
           options = leaflet::pathOptions(pane = "plume-contours", interactive = FALSE)
         )
         middle <- ceiling(length(line$x) / 2)
@@ -386,7 +360,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           permanent = TRUE, direction = "center", textOnly = TRUE,
           style = list(color = "red", "text-shadow" = "0 0 3px white")
         ),
-        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE),
+        group = "time-dependent"
       )
     }
 
@@ -408,7 +383,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           permanent = TRUE, direction = "center", textOnly = TRUE, textsize = "20px",
           style = list(color = "red", "font-weight" = "bold")
         ),
-        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+        options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE),
+        group = "time-dependent"
       )
     }
     units <- PlumeUnitHandlingFunc(
@@ -421,7 +397,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     )
     map <- leaflet::addControl(
       map, html = as.character(htmltools::tags$div(summary)),
-      position = "bottomleft"
+      position = "bottomleft", layerId = "plume-summary"
     )
   }
 
@@ -488,7 +464,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           permanent = TRUE, direction = "bottom", textOnly = TRUE,
           offset = c(0, -3), style = list(color = colour)
         ),
-        options = leaflet::pathOptions(pane = "wells")
+        options = leaflet::pathOptions(pane = "wells"),
+        group = "time-dependent"
       )
     }
   }
@@ -544,7 +521,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       labelOptions = leaflet::labelOptions(
         direction = "right", style = list("white-space" = "pre")
       ),
-      options = leaflet::pathOptions(pane = "wells")
+      options = leaflet::pathOptions(pane = "wells"),
+      group = "time-dependent"
     )
   }
   if (show_values && nrow(observations) > 0) {
@@ -564,7 +542,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             permanent = TRUE, direction = "top", textOnly = TRUE,
             offset = c(0, 0), style = list(color = if (nd) "black" else "red")
           ),
-          options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE)
+          options = leaflet::markerOptions(interactive = FALSE, keyboard = FALSE),
+          group = "time-dependent"
         )
       }
     }
@@ -627,6 +606,11 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         list(raster::ymin(surface), raster::xmin(surface)),
         list(raster::ymax(surface), raster::xmax(surface))
       )
+      if (is_proxy) {
+        map <- leaflet::invokeMethod(
+          map, NULL, "gwsdatAddPlanarImage", image, bounds, concentration_group
+        )
+      }
     }
     xlim <- range(x, prediction$data$x)
     ylim <- range(y, prediction$data$y)
@@ -642,82 +626,148 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     ylabels <- format_leaflet_ticks(yticks)
     ytitle_offset <- max(70, 23 + 7 * max(nchar(ylabels), 0))
   }
-  map <- map |>
-    leaflet::addLegend(
-      colors = colour_key$colours, labels = colour_key$labels,
-      title = if (napl_plot) colour_key$title else csite$ui_attr$conc_unit_selected,
-      opacity = if (circle_plot) 1 else 0.7,
-      group = concentration_group
-    ) |>
-    leaflet::fitBounds(
-      xlim[1], ylim[1], xlim[2], ylim[2],
-      options = if (georeferenced) list() else
-        list(paddingTopLeft = c(ytitle_offset + 40, 30), paddingBottomRight = c(30, 75))
-    ) |>
-    leaflet::addLayersControl(
-      baseGroups = if (georeferenced) c("Aerial", "Street map") else character(),
-      overlayGroups = concentration_group,
-      options = leaflet::layersControlOptions(collapsed = FALSE)
-    )
+  map <- leaflet::addLegend(
+    map,
+    colors = colour_key$colours, labels = colour_key$labels,
+    title = if (napl_plot) colour_key$title else csite$ui_attr$conc_unit_selected,
+    opacity = if (circle_plot) 1 else 0.7,
+    group = concentration_group, layerId = "concentration-legend"
+  )
+  if (!is_proxy) {
+    map <- map |>
+      leaflet::fitBounds(
+        xlim[1], ylim[1], xlim[2], ylim[2],
+        options = if (georeferenced) list() else
+          list(paddingTopLeft = c(ytitle_offset + 40, 30), paddingBottomRight = c(30, 75))
+      ) |>
+      leaflet::addLayersControl(
+        baseGroups = if (georeferenced) c("Aerial", "Street map") else character(),
+        overlayGroups = concentration_group,
+        options = leaflet::layersControlOptions(collapsed = FALSE)
+      )
+  }
 
-  if (!georeferenced) {
-    # addRasterImage uses geographic bounds and Web Mercator tile calculations.
+  if (!is_proxy) {
     map <- htmlwidgets::onRender(map, "
       function(el, x, data) {
-        el.style.backgroundColor = 'white';
         var map = this;
-        if (data.image) {
-          var image = L.imageOverlay(data.image, data.bounds, {
+        LeafletWidget.methods.gwsdatAddPlanarImage = function(uri, bounds, group) {
+          var image = L.imageOverlay(uri, bounds, {
             opacity: 0.7, pane: 'surface'
           });
-          map.layerManager.addLayer(image, 'image', null, 'Concentration surface');
+          this.layerManager.addLayer(image, 'image', null, group);
+        };
+        if (data.image) {
+          LeafletWidget.methods.gwsdatAddPlanarImage.call(
+            map, data.image, data.bounds, data.imageGroup
+          );
         }
+        var flowLayer = L.layerGroup().addTo(map);
+        var currentArrows = [];
+        function updateHeads() {
+          currentArrows.forEach(function(arrow) {
+            var start = map.latLngToLayerPoint(arrow.start);
+            var end = map.latLngToLayerPoint(arrow.end);
+            var dx = end.x - start.x, dy = end.y - start.y;
+            var length = Math.sqrt(dx * dx + dy * dy);
+            if (!length) {
+              arrow.head.setLatLngs([]);
+              return;
+            }
+            var ux = dx / length, uy = dy / length;
+            var size = Math.min(9.6, length * 0.45);
+            var c = Math.sqrt(3) / 2, s = 0.5;
+            var left = L.point(end.x - size * (c * ux - s * uy),
+                               end.y - size * (c * uy + s * ux));
+            var right = L.point(end.x - size * (c * ux + s * uy),
+                                end.y - size * (c * uy - s * ux));
+            arrow.head.setLatLngs([map.layerPointToLatLng(left), arrow.end,
+                                   map.layerPointToLatLng(right)]);
+          });
+        }
+        function updateFlowArrows(arrows) {
+          flowLayer.clearLayers();
+          currentArrows = arrows;
+          arrows.forEach(function(arrow) {
+            L.polyline([arrow.start, arrow.end], {
+              color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+            }).addTo(flowLayer);
+            arrow.head = L.polyline([], {
+              color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+            }).addTo(flowLayer);
+          });
+          updateHeads();
+        }
+        el.gwsdatUpdateFlowArrows = updateFlowArrows;
+        if (window.Shiny && !window.gwsdatFlowHandlerRegistered) {
+          window.gwsdatFlowHandlerRegistered = true;
+          Shiny.addCustomMessageHandler('gwsdatLeafletFlowArrows', function(message) {
+            var target = document.getElementById(message.mapId);
+            if (target && target.gwsdatUpdateFlowArrows) {
+              target.gwsdatUpdateFlowArrows(message.arrows);
+            }
+          });
+        }
+        updateFlowArrows(data.arrows);
+        map.on('zoomend', updateHeads);
 
-        map.createPane('axes');
-        map.getPane('axes').style.zIndex = 430;
-        L.rectangle(data.frame, {
-          color: '#333', weight: 1, fill: false, interactive: false, pane: 'axes'
-        }).addTo(map);
-
-        function axisLabel(position, text, labelStyle, tickStyle) {
-          var container = document.createElement('div');
-          container.style.cssText = 'position:relative;font:12px sans-serif;color:#333;pointer-events:none';
-          if (tickStyle) {
-            var tick = document.createElement('span');
-            tick.style.cssText = 'position:absolute;' + tickStyle;
-            container.appendChild(tick);
-          }
-          var label = document.createElement('span');
-          label.textContent = text;
-          label.style.cssText = 'position:absolute;white-space:nowrap;' + labelStyle;
-          container.appendChild(label);
-          L.marker(position, {
-            interactive: false, keyboard: false,
-            icon: L.divIcon({className: '', iconSize: [0, 0], iconAnchor: [0, 0], html: container.outerHTML})
+        if (data.axes) {
+          el.style.backgroundColor = 'white';
+          map.createPane('axes');
+          map.getPane('axes').style.zIndex = 430;
+          L.rectangle(data.frame, {
+            color: '#333', weight: 1, fill: false, interactive: false, pane: 'axes'
           }).addTo(map);
+
+          function axisLabel(position, text, labelStyle, tickStyle) {
+            var container = document.createElement('div');
+            container.style.cssText = 'position:relative;font:12px sans-serif;color:#333;pointer-events:none';
+            if (tickStyle) {
+              var tick = document.createElement('span');
+              tick.style.cssText = 'position:absolute;' + tickStyle;
+              container.appendChild(tick);
+            }
+            var label = document.createElement('span');
+            label.textContent = text;
+            label.style.cssText = 'position:absolute;white-space:nowrap;' + labelStyle;
+            container.appendChild(label);
+            L.marker(position, {
+              interactive: false, keyboard: false,
+              icon: L.divIcon({className: '', iconSize: [0, 0], iconAnchor: [0, 0], html: container.outerHTML})
+            }).addTo(map);
+          }
+          data.xticks.forEach(function(value, i) {
+            axisLabel([data.frame[0][0], value], data.xlabels[i],
+              'top:7px;left:0;transform:translateX(-50%)',
+              'top:0;left:0;height:5px;border-left:1px solid #333');
+          });
+          data.yticks.forEach(function(value, i) {
+            axisLabel([value, data.frame[0][1]], data.ylabels[i],
+              'right:8px;top:0;transform:translateY(-50%)',
+              'top:0;right:0;width:5px;border-top:1px solid #333');
+          });
+          axisLabel([data.frame[0][0], data.xmid], '',
+            'top:27px;left:0;transform:translateX(-50%)');
+          axisLabel([data.ymid, data.frame[0][1]], '',
+            'right:' + data.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
         }
-        data.xticks.forEach(function(value, i) {
-          axisLabel([data.frame[0][0], value], data.xlabels[i],
-            'top:7px;left:0;transform:translateX(-50%)',
-            'top:0;left:0;height:5px;border-left:1px solid #333');
-        });
-        data.yticks.forEach(function(value, i) {
-          axisLabel([value, data.frame[0][1]], data.ylabels[i],
-            'right:8px;top:0;transform:translateY(-50%)',
-            'top:0;right:0;width:5px;border-top:1px solid #333');
-        });
-        axisLabel([data.frame[0][0], data.xmid], '',
-          'top:27px;left:0;transform:translateX(-50%)');
-        axisLabel([data.ymid, data.frame[0][1]], '',
-          'right:' + data.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
       }
     ", data = list(
-      image = image, bounds = bounds,
-      frame = list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])),
-      xticks = I(xticks), yticks = I(yticks),
-      xlabels = I(xlabels), ylabels = I(ylabels), ytitleOffset = ytitle_offset,
-      xmid = xlim[1] / 2 + xlim[2] / 2,
-      ymid = ylim[1] / 2 + ylim[2] / 2
+      arrows = flow_arrows,
+      image = image, bounds = bounds, imageGroup = concentration_group,
+      axes = !georeferenced,
+      frame = if (!georeferenced) list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])) else NULL,
+      xticks = if (!georeferenced) I(xticks) else NULL,
+      yticks = if (!georeferenced) I(yticks) else NULL,
+      xlabels = if (!georeferenced) I(xlabels) else NULL,
+      ylabels = if (!georeferenced) I(ylabels) else NULL,
+      ytitleOffset = if (!georeferenced) ytitle_offset else NULL,
+      xmid = if (!georeferenced) xlim[1] / 2 + xlim[2] / 2 else NULL,
+      ymid = if (!georeferenced) ylim[1] / 2 + ylim[2] / 2 else NULL
+    ))
+  } else if (!is.null(session)) {
+    session$sendCustomMessage("gwsdatLeafletFlowArrows", list(
+      mapId = "LeafletMap", arrows = flow_arrows
     ))
   }
   map

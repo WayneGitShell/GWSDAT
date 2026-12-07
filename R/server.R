@@ -1059,10 +1059,37 @@ server <- function(input, output, session) {
     #                    options = layersControlOptions(collapsed = FALSE))
     #create_leaflet_map(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells))
     
-    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data),plume_threshold=csite$ui_attr$plume_thresh[input$solute_select_sp])
+    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=isolate(as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y")),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data),plume_threshold=csite$ui_attr$plume_thresh[input$solute_select_sp])
     
     
   })
+
+  observeEvent(input$timepoint_sp_idx, {
+    BP_modelfit_done()
+    optionsSaved()
+    plumeSettingsChanged()
+    input$plume_thresh_pd
+    if (reaggregateData()) return()
+
+    csite$ui_attr$spatial_options[1:length(csite$ui_attr$spatial_options)] <<- FALSE
+    csite$ui_attr$spatial_options[input$imageplot_options] <<- TRUE
+    csite$ui_attr$gw_selected <<- input$gw_flows
+    csite$ui_attr$contour_selected <<- input$imageplot_type
+    csite$ui_attr$conc_unit_selected <<- input$solute_conc_contour
+    input$UpdateReducedWellFittedModel
+
+    create_leaflet_map_unified(
+      csite = csite,
+      substance = input$solute_select_sp,
+      timepoint = as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),
+      UseReducedWellSet = input$ImplementReducedWellSet,
+      sample_Omitted_Wells = isolate(input$sample_Omitted_Wells),
+      georeferenced = "LATITUDE" %in% names(csite$All.Data$sample_loc$data),
+      plume_threshold = csite$ui_attr$plume_thresh[input$solute_select_sp],
+      proxy = leaflet::leafletProxy("LeafletMap", session = session),
+      session = session
+    )
+  }, ignoreInit = TRUE)
   
   
   # 
