@@ -225,7 +225,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   }
   is_proxy <- !is.null(proxy)
   map <- if (is_proxy) {
-    leaflet::clearGroup(proxy, "time-dependent") |>
+    leaflet::invokeMethod(proxy, NULL, "gwsdatSetConcentrationGroup", concentration_group) |>
+      leaflet::clearGroup("time-dependent") |>
       leaflet::clearGroup(concentration_group) |>
       leaflet::removeControl("concentration-legend") |>
       leaflet::removeControl("plume-summary")
@@ -626,13 +627,25 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     ylabels <- format_leaflet_ticks(yticks)
     ytitle_offset <- max(70, 23 + 7 * max(nchar(ylabels), 0))
   }
+  axes <- if (!georeferenced) list(
+    frame = list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])),
+    xticks = I(xticks), yticks = I(yticks),
+    xlabels = I(xlabels), ylabels = I(ylabels), ytitleOffset = ytitle_offset,
+    xmid = xlim[1] / 2 + xlim[2] / 2, ymid = ylim[1] / 2 + ylim[2] / 2
+  ) else NULL
+  if (is_proxy && !georeferenced) {
+    map <- leaflet::invokeMethod(map, NULL, "gwsdatUpdateAxes", axes)
+  }
   map <- leaflet::addLegend(
     map,
     colors = colour_key$colours, labels = colour_key$labels,
     title = if (napl_plot) colour_key$title else csite$ui_attr$conc_unit_selected,
     opacity = if (circle_plot) 1 else 0.7,
-    group = concentration_group, layerId = "concentration-legend"
+    layerId = "concentration-legend"
   )
+  if (is_proxy) {
+    map <- leaflet::invokeMethod(map, NULL, "gwsdatSyncLegend")
+  }
   if (!is_proxy) {
     map <- map |>
       leaflet::fitBounds(
@@ -651,17 +664,45 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     map <- htmlwidgets::onRender(map, "
       function(el, x, data) {
         var map = this;
+        map.gwsdatConcentrationGroup = data.imageGroup;
+        LeafletWidget.methods.gwsdatSetConcentrationGroup = function(group) {
+          var previous = this.gwsdatConcentrationGroup;
+          if (previous === group) return;
+          var oldLayer = this.layerManager.getLayerGroup(previous, true);
+          var visible = this.hasLayer(oldLayer);
+          var newLayer = this.layerManager.getLayerGroup(group, true);
+          this.layerManager.clearGroup(previous);
+          this.removeLayer(oldLayer);
+          if (!visible) this.removeLayer(newLayer);
+          else if (!this.hasLayer(newLayer)) this.addLayer(newLayer);
+          if (this.currentLayersControl) {
+            this.currentLayersControl.removeLayer(oldLayer);
+            this.currentLayersControl.addOverlay(newLayer, group);
+          }
+          this.gwsdatConcentrationGroup = group;
+        };
         LeafletWidget.methods.gwsdatAddPlanarImage = function(uri, bounds, group) {
           var image = L.imageOverlay(uri, bounds, {
             opacity: 0.7, pane: 'surface'
           });
           this.layerManager.addLayer(image, 'image', null, group);
         };
+        LeafletWidget.methods.gwsdatSyncLegend = function() {
+          var legend = this.controls.get('concentration-legend');
+          var group = this.layerManager.getLayerGroup(this.gwsdatConcentrationGroup, false);
+          if (legend && legend.getContainer()) {
+            legend.getContainer().style.display = group && this.hasLayer(group) ? '' : 'none';
+          }
+        };
+        map.on('overlayadd overlayremove groupadd groupremove', function() {
+          LeafletWidget.methods.gwsdatSyncLegend.call(map);
+        });
         if (data.image) {
           LeafletWidget.methods.gwsdatAddPlanarImage.call(
             map, data.image, data.bounds, data.imageGroup
           );
         }
+        LeafletWidget.methods.gwsdatSyncLegend.call(map);
         var flowLayer = L.layerGroup().addTo(map);
         var currentArrows = [];
         function updateHeads() {
@@ -711,13 +752,19 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         updateFlowArrows(data.arrows);
         map.on('zoomend', updateHeads);
 
-        if (data.axes) {
-          el.style.backgroundColor = 'white';
-          map.createPane('axes');
-          map.getPane('axes').style.zIndex = 430;
-          L.rectangle(data.frame, {
+        LeafletWidget.methods.gwsdatUpdateAxes = function(axes) {
+          var map = this;
+          if (!map.gwsdatAxes) {
+            map.getContainer().style.backgroundColor = 'white';
+            map.createPane('axes');
+            map.getPane('axes').style.zIndex = 430;
+            map.gwsdatAxes = L.layerGroup().addTo(map);
+          }
+          var axisLayer = map.gwsdatAxes;
+          axisLayer.clearLayers();
+          L.rectangle(axes.frame, {
             color: '#333', weight: 1, fill: false, interactive: false, pane: 'axes'
-          }).addTo(map);
+          }).addTo(axisLayer);
 
           function axisLabel(position, text, labelStyle, tickStyle) {
             var container = document.createElement('div');
@@ -734,28 +781,31 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             L.marker(position, {
               interactive: false, keyboard: false,
               icon: L.divIcon({className: '', iconSize: [0, 0], iconAnchor: [0, 0], html: container.outerHTML})
-            }).addTo(map);
+            }).addTo(axisLayer);
           }
-          data.xticks.forEach(function(value, i) {
-            axisLabel([data.frame[0][0], value], data.xlabels[i],
+          axes.xticks.forEach(function(value, i) {
+            axisLabel([axes.frame[0][0], value], axes.xlabels[i],
               'top:7px;left:0;transform:translateX(-50%)',
               'top:0;left:0;height:5px;border-left:1px solid #333');
           });
-          data.yticks.forEach(function(value, i) {
-            axisLabel([value, data.frame[0][1]], data.ylabels[i],
+          axes.yticks.forEach(function(value, i) {
+            axisLabel([value, axes.frame[0][1]], axes.ylabels[i],
               'right:8px;top:0;transform:translateY(-50%)',
               'top:0;right:0;width:5px;border-top:1px solid #333');
           });
-          axisLabel([data.frame[0][0], data.xmid], '',
+          axisLabel([axes.frame[0][0], axes.xmid], '',
             'top:27px;left:0;transform:translateX(-50%)');
-          axisLabel([data.ymid, data.frame[0][1]], '',
-            'right:' + data.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
+          axisLabel([axes.ymid, axes.frame[0][1]], '',
+            'right:' + axes.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
+        };
+        if (data.axes) {
+          LeafletWidget.methods.gwsdatUpdateAxes.call(map, data.axes);
         }
       }
     ", data = list(
       arrows = flow_arrows,
       image = image, bounds = bounds, imageGroup = concentration_group,
-      axes = !georeferenced,
+      axes = axes,
       frame = if (!georeferenced) list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])) else NULL,
       xticks = if (!georeferenced) I(xticks) else NULL,
       yticks = if (!georeferenced) I(yticks) else NULL,

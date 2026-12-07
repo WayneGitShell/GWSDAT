@@ -1024,60 +1024,53 @@ server <- function(input, output, session) {
   })
     
   output$LeafletMap <- leaflet::renderLeaflet({
-    
-    # React to new fitted model.
+    dataLoaded()
     BP_modelfit_done()
-    
-    # React to changes in the Options panel.
-    optionsSaved() 
-    plumeSettingsChanged()
-    input$plume_thresh_pd
-    
-    if (reaggregateData()) { return(NULL) }
-    
-    # Update control attributes from reactive variables (Possibly integrate this
-    # into function arguments of plotSpatialImage()?).
-    csite$ui_attr$spatial_options[1:length(csite$ui_attr$spatial_options)] <<- FALSE
-    csite$ui_attr$spatial_options[input$imageplot_options] <<-  TRUE
-    csite$ui_attr$gw_selected <<- input$gw_flows
-    csite$ui_attr$contour_selected <<- input$imageplot_type
-    csite$ui_attr$conc_unit_selected <<- input$solute_conc_contour
-    
-    ## Make Leaflet plot reactive to Well Redunancy Analysis
-    input$UpdateReducedWellFittedModel
-    
-    # leaflet::leaflet(options = leafletOptions(zoomControl = TRUE, preferCanvas = TRUE)) |>
-    #   addProviderTiles(providers$Esri.WorldImagery, group = "Aerial") |>
-    #   addProviderTiles(providers$OpenStreetMap, group = "Street map") |>
-    #   addMapPane("surface", zIndex = 410) |>
-    #   addMapPane("wells", zIndex = 420) |>
-    #   #fitBounds(min(WellCoords$lon) - 0.00015, min(WellCoords$lat) - 0.00012,
-    #   #          max(WellCoords$lon) + 0.00015, max(WellCoords$lat) + 0.00012) |>
-    #   fitBounds(min(csite$All.Data$sample_loc$data$XCoord) - 0.00015, min(csite$All.Data$sample_loc$data$YCoord) - 0.00012,
-    #             max(csite$All.Data$sample_loc$data$XCoord) + 0.00015, max(csite$All.Data$sample_loc$data$YCoord) + 0.00012) |>
-    #   addLayersControl(baseGroups = c("Aerial", "Street map"),
-    #                    options = layersControlOptions(collapsed = FALSE))
-    #create_leaflet_map(csite=csite, substance =input$solute_select_sp, timepoint=as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells))
-    
-    create_leaflet_map_unified(csite=csite, substance =input$solute_select_sp, timepoint=isolate(as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y")),UseReducedWellSet=input$ImplementReducedWellSet,sample_Omitted_Wells=isolate(input$sample_Omitted_Wells),georeferenced= "LATITUDE" %in% names(csite$All.Data$sample_loc$data),plume_threshold=csite$ui_attr$plume_thresh[input$solute_select_sp])
-    
-    
+    req(!is.null(csite))
+    if (isolate(is.null(input$solute_select_sp) || is.null(input$timepoint_sp_idx) ||
+                is.null(input$imageplot_type) || is.null(input$solute_conc_contour) ||
+                is.null(input$gw_flows) || is.null(input$ImplementReducedWellSet) ||
+                is.null(input$aggregate_select_sp) || is.null(input$aggregate_select_tt))) {
+      req(input$solute_select_sp, input$timepoint_sp_idx, input$imageplot_type,
+          input$solute_conc_contour, input$gw_flows, !is.null(input$ImplementReducedWellSet),
+          input$aggregate_select_sp, input$aggregate_select_tt)
+    }
+    if (isolate(reaggregateData())) req(!reaggregateData())
+    isolate({
+      csite$ui_attr$spatial_options[1:length(csite$ui_attr$spatial_options)] <<- FALSE
+      csite$ui_attr$spatial_options[input$imageplot_options] <<- TRUE
+      csite$ui_attr$gw_selected <<- input$gw_flows
+      csite$ui_attr$contour_selected <<- input$imageplot_type
+      csite$ui_attr$conc_unit_selected <<- input$solute_conc_contour
+      create_leaflet_map_unified(
+        csite = csite, substance = input$solute_select_sp,
+        timepoint = as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),
+        UseReducedWellSet = input$ImplementReducedWellSet,
+        sample_Omitted_Wells = input$sample_Omitted_Wells,
+        georeferenced = "LATITUDE" %in% names(csite$All.Data$sample_loc$data),
+        plume_threshold = csite$ui_attr$plume_thresh[input$solute_select_sp]
+      )
+    })
   })
 
-  observeEvent(input$timepoint_sp_idx, {
-    BP_modelfit_done()
-    optionsSaved()
-    plumeSettingsChanged()
-    input$plume_thresh_pd
+  observeEvent(list(input$timepoint_sp_idx, input$solute_select_sp,
+                    input$solute_conc_contour, input$imageplot_type,
+                    input$imageplot_options, input$gw_flows,
+                    input$aggregate_select_sp, input$aggregate_select_tt,
+                    input$ImplementReducedWellSet, input$UpdateReducedWellFittedModel,
+                    input$plume_thresh_pd, optionsSaved(), plumeSettingsChanged()), {
+    req(!is.null(csite))
+    req(input$solute_select_sp, input$timepoint_sp_idx, input$imageplot_type,
+        input$solute_conc_contour, input$gw_flows, !is.null(input$ImplementReducedWellSet),
+        input$aggregate_select_sp, input$aggregate_select_tt)
     if (reaggregateData()) return()
+    if (input$timepoint_sp_idx > length(csite$ui_attr$timepoints)) return()
 
     csite$ui_attr$spatial_options[1:length(csite$ui_attr$spatial_options)] <<- FALSE
     csite$ui_attr$spatial_options[input$imageplot_options] <<- TRUE
     csite$ui_attr$gw_selected <<- input$gw_flows
     csite$ui_attr$contour_selected <<- input$imageplot_type
     csite$ui_attr$conc_unit_selected <<- input$solute_conc_contour
-    input$UpdateReducedWellFittedModel
-
     create_leaflet_map_unified(
       csite = csite,
       substance = input$solute_select_sp,
