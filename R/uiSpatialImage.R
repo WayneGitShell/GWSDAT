@@ -66,7 +66,12 @@ uiSpatialImage <- function(csite, img_frmt) {
                            
                            ),
     
-    shinydashboard::tabBox(width = 9, id = "plume_tab_box",#status = "primary",
+    shinydashboard::tabBox(width = 9, id = "plume_tab_box",
+                           selected = if ("LATITUDE" %in% names(csite$All.Data$sample_loc$data)) {
+                             "Spatial Map"
+                           } else {
+                             "Spatial Image"
+                           },
                            
                            tabPanel("Spatial Image", plotOutput("image_plot", height = 500),
                                     #plotOutput("image_plot", height = 500),
@@ -90,7 +95,13 @@ uiSpatialImage <- function(csite, img_frmt) {
                                       ) },
                                     uiOutput("res_ui")
                            ),
-                           tabPanel("Spatial Map",leaflet::leafletOutput("LeafletMap", height = "720px")),
+                           tabPanel("Spatial Map",
+                                    leaflet::leafletOutput("LeafletMap", height = "720px"),
+                                    if ("LATITUDE" %in% names(csite$All.Data$sample_loc$data)) {
+                                      sliderInput("leaflet_surface_opacity", "Concentration surface opacity",
+                                                  min = 0, max = 100, value = 70, step = 5,
+                                                  post = "%", width = "300px")
+                                    }),
                            tabPanel("Plume Mass, Area & Conc.",
                                     
                                     div(id = "plume_diagn_plot_div", withSpinner(plotOutput("plume_diagn_plot"))),

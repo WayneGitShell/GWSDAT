@@ -1027,13 +1027,16 @@ server <- function(input, output, session) {
     dataLoaded()
     BP_modelfit_done()
     req(!is.null(csite))
+    georeferenced <- "LATITUDE" %in% names(csite$All.Data$sample_loc$data)
     if (isolate(is.null(input$solute_select_sp) || is.null(input$timepoint_sp_idx) ||
                 is.null(input$imageplot_type) || is.null(input$solute_conc_contour) ||
                 is.null(input$gw_flows) || is.null(input$ImplementReducedWellSet) ||
-                is.null(input$aggregate_select_sp) || is.null(input$aggregate_select_tt))) {
+                is.null(input$aggregate_select_sp) || is.null(input$aggregate_select_tt) ||
+                (georeferenced && is.null(input$leaflet_surface_opacity)))) {
       req(input$solute_select_sp, input$timepoint_sp_idx, input$imageplot_type,
           input$solute_conc_contour, input$gw_flows, !is.null(input$ImplementReducedWellSet),
-          input$aggregate_select_sp, input$aggregate_select_tt)
+          input$aggregate_select_sp, input$aggregate_select_tt,
+          !georeferenced || !is.null(input$leaflet_surface_opacity))
     }
     if (isolate(reaggregateData())) req(!reaggregateData())
     isolate({
@@ -1047,8 +1050,9 @@ server <- function(input, output, session) {
         timepoint = as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),
         UseReducedWellSet = input$ImplementReducedWellSet,
         sample_Omitted_Wells = input$sample_Omitted_Wells,
-        georeferenced = "LATITUDE" %in% names(csite$All.Data$sample_loc$data),
-        plume_threshold = csite$ui_attr$plume_thresh[input$solute_select_sp]
+        georeferenced = georeferenced,
+        plume_threshold = csite$ui_attr$plume_thresh[input$solute_select_sp],
+        surface_opacity = if (georeferenced) input$leaflet_surface_opacity / 100 else 0.7
       )
     })
   })
@@ -1060,9 +1064,11 @@ server <- function(input, output, session) {
                     input$ImplementReducedWellSet, input$UpdateReducedWellFittedModel,
                     input$plume_thresh_pd, optionsSaved(), plumeSettingsChanged()), {
     req(!is.null(csite))
+    georeferenced <- "LATITUDE" %in% names(csite$All.Data$sample_loc$data)
     req(input$solute_select_sp, input$timepoint_sp_idx, input$imageplot_type,
         input$solute_conc_contour, input$gw_flows, !is.null(input$ImplementReducedWellSet),
-        input$aggregate_select_sp, input$aggregate_select_tt)
+        input$aggregate_select_sp, input$aggregate_select_tt,
+        !georeferenced || !is.null(input$leaflet_surface_opacity))
     if (reaggregateData()) return()
     if (input$timepoint_sp_idx > length(csite$ui_attr$timepoints)) return()
 
@@ -1077,10 +1083,27 @@ server <- function(input, output, session) {
       timepoint = as.Date(csite$ui_attr$timepoints[input$timepoint_sp_idx], "%d-%m-%Y"),
       UseReducedWellSet = input$ImplementReducedWellSet,
       sample_Omitted_Wells = isolate(input$sample_Omitted_Wells),
-      georeferenced = "LATITUDE" %in% names(csite$All.Data$sample_loc$data),
+      georeferenced = georeferenced,
       plume_threshold = csite$ui_attr$plume_thresh[input$solute_select_sp],
       proxy = leaflet::leafletProxy("LeafletMap", session = session),
-      session = session
+      session = session,
+      surface_opacity = if (georeferenced) isolate(input$leaflet_surface_opacity) / 100 else 0.7
+    )
+  }, ignoreInit = TRUE)
+
+  observeEvent(input$leaflet_surface_opacity, {
+    req(!is.null(csite))
+    if (!("LATITUDE" %in% names(csite$All.Data$sample_loc$data))) return()
+    opacity <- input$leaflet_surface_opacity
+    if (!is.numeric(opacity) || length(opacity) != 1L ||
+        !is.finite(opacity) || opacity < 0 || opacity > 100) {
+      showNotification("Surface opacity must be between 0 and 100 percent.",
+                       type = "error", duration = 10)
+      return()
+    }
+    leaflet::invokeMethod(
+      leaflet::leafletProxy("LeafletMap", session = session),
+      NULL, "gwsdatSetSurfaceOpacity", opacity / 100
     )
   }, ignoreInit = TRUE)
   

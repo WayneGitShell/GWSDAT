@@ -135,9 +135,13 @@ leaflet_groundwater_contours <- function(flows) {
 create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWellSet,
                                        sample_Omitted_Wells, georeferenced,
                                        plume_threshold = csite$ui_attr$plume_thresh[substance],
-                                       proxy = NULL, session = NULL) {
+                                       proxy = NULL, session = NULL, surface_opacity = 0.7) {
   if (!is.logical(georeferenced) || length(georeferenced) != 1L || is.na(georeferenced)) {
     stop("georeferenced must be a single TRUE or FALSE value.")
+  }
+  if (!is.numeric(surface_opacity) || length(surface_opacity) != 1L ||
+      !is.finite(surface_opacity) || surface_opacity < 0 || surface_opacity > 1) {
+    stop("surface_opacity must be a single finite number between 0 and 1.")
   }
   coords <- csite$All.Data$sample_loc$data
   x <- coords$XCoord
@@ -592,7 +596,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     if (!circle_plot) {
       map <- leaflet::addRasterImage(
         map, surface, colors = colour_key$palette, group = concentration_group,
-        opacity = 0.7, options = leaflet::gridOptions(pane = "surface")
+        opacity = surface_opacity, options = leaflet::gridOptions(pane = "surface")
       )
     }
     xlim <- c(min(x, na.rm = TRUE) - 0.00015, max(x, na.rm = TRUE) + 0.00015)
@@ -609,7 +613,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       )
       if (is_proxy) {
         map <- leaflet::invokeMethod(
-          map, NULL, "gwsdatAddPlanarImage", image, bounds, concentration_group
+          map, NULL, "gwsdatAddPlanarImage", image, bounds, concentration_group, surface_opacity
         )
       }
     }
@@ -681,11 +685,17 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           }
           this.gwsdatConcentrationGroup = group;
         };
-        LeafletWidget.methods.gwsdatAddPlanarImage = function(uri, bounds, group) {
+        LeafletWidget.methods.gwsdatAddPlanarImage = function(uri, bounds, group, opacity) {
           var image = L.imageOverlay(uri, bounds, {
-            opacity: 0.7, pane: 'surface'
+            opacity: opacity, pane: 'surface'
           });
           this.layerManager.addLayer(image, 'image', null, group);
+        };
+        LeafletWidget.methods.gwsdatSetSurfaceOpacity = function(opacity) {
+          var group = this.layerManager.getLayerGroup('Concentration surface', false);
+          if (group) {
+            group.eachLayer(function(layer) { layer.setOpacity(opacity); });
+          }
         };
         LeafletWidget.methods.gwsdatSyncLegend = function() {
           var legend = this.controls.get('concentration-legend');
@@ -699,7 +709,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         });
         if (data.image) {
           LeafletWidget.methods.gwsdatAddPlanarImage.call(
-            map, data.image, data.bounds, data.imageGroup
+            map, data.image, data.bounds, data.imageGroup, data.surfaceOpacity
           );
         }
         LeafletWidget.methods.gwsdatSyncLegend.call(map);
@@ -805,6 +815,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     ", data = list(
       arrows = flow_arrows,
       image = image, bounds = bounds, imageGroup = concentration_group,
+      surfaceOpacity = surface_opacity,
       axes = axes,
       frame = if (!georeferenced) list(list(ylim[1], xlim[1]), list(ylim[2], xlim[2])) else NULL,
       xticks = if (!georeferenced) I(xticks) else NULL,
