@@ -1,6 +1,6 @@
 Package: GWSDAT
 Title: GroundWater Spatiotemporal Data Analysis Tool (GWSDAT)
-Version: 3.3.09999
+Version: 3.3.99991
 Authors@R: c(person(given = "Wayne",
                       family = "Jones",
                       role = c("aut", "cre"),
