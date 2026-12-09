@@ -14,7 +14,7 @@ plotSpatialImage <- function(csite, substance, timepoint = NULL, app_log = NULL,
   #print("* in plotSpatialImage()")
   
   #if (is.null(timepoint) || class(timepoint) != "Date")
-  cat("Reagg Spatial Image:","terra" %in% loadedNamespaces())
+  
   if(is.null(timepoint) || !inherits(timepoint,"Date"))
     stop("Need to specify valid timepoint of class \"Date\".")
   
