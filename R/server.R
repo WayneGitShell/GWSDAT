@@ -821,6 +821,7 @@ server <- function(input, output, session) {
   # Re-Aggregate the data in case the aggregation type was changed.
   reaggregateData <- reactive({
     cat("* entering reaggregateData()\n")
+    cat("Reagg terra:","terra" %in% loadedNamespaces())
     
     # If 'input$aggregate_select_tt' is not put here, reaggregateData() will not
     # react for the trend table if: 
