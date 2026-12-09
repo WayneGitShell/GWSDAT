@@ -1028,6 +1028,8 @@ server <- function(input, output, session) {
     BP_modelfit_done()
     req(!is.null(csite))
     georeferenced <- "LATITUDE" %in% names(csite$All.Data$sample_loc$data)
+    # Non-georeferenced sites only build the map once its tab is selected.
+    if (!georeferenced) req(identical(input$plume_tab_box, "Spatial Map"))
     if (isolate(is.null(input$solute_select_sp) || is.null(input$timepoint_sp_idx) ||
                 is.null(input$imageplot_type) || is.null(input$solute_conc_contour) ||
                 is.null(input$gw_flows) || is.null(input$ImplementReducedWellSet) ||
@@ -1065,6 +1067,7 @@ server <- function(input, output, session) {
                     input$plume_thresh_pd, optionsSaved(), plumeSettingsChanged()), {
     req(!is.null(csite))
     georeferenced <- "LATITUDE" %in% names(csite$All.Data$sample_loc$data)
+    if (!georeferenced && !identical(isolate(input$plume_tab_box), "Spatial Map")) return()
     req(input$solute_select_sp, input$timepoint_sp_idx, input$imageplot_type,
         input$solute_conc_contour, input$gw_flows, !is.null(input$ImplementReducedWellSet),
         input$aggregate_select_sp, input$aggregate_select_tt,
