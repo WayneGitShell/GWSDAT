@@ -84,7 +84,7 @@ readExcel <- function(filein, sheet = NULL) {
     
     
     conc_header <- list("WellName", "Constituent", "SampleDate", "Result", "Units", "Flags")
-    well_header <- list("WellName", "XCoord", "YCoord", "Aquifer")
+    well_header <- list("WellName", "XCoord", "YCoord", "Aquifer","CoordUnits")
    
     conc_data <- NULL
     well_data <- NULL
@@ -148,11 +148,13 @@ readExcel <- function(filein, sheet = NULL) {
         
         
         # Extract the coordinate unit (default: metres).
-        coord_unit <- as.character(ret$CoordUnits[1])
+        coord_unit <- as.character(well_data$CoordUnits[1])
         #if (length(coord_unit) == 0 || is.na(coord_unit)) coord_unit <- "metres"
         if (length(coord_unit) == 0 || is.na(coord_unit)) coord_unit <- ""
         if(!coord_unit %in% c("","feet","metres")){coord_unit <- ""} #default to no units if erroneous unit entered.
         
+        
+        well_data<-well_data[,setdiff(names(well_data),"CoordUnits")]
         # Replace <NA> Aquifer with emptry string
         well_data$Aquifer[is.na(well_data$Aquifer)] <- ""
         
