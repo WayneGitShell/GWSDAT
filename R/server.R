@@ -2070,10 +2070,10 @@ GWWellReportModal<-function(csite){
                                         stringsAsFactors = FALSE)
     colnames(import_tables$DF_conc) <- conc_header
     
-    class(import_tables$DF_conc$SampleDate) <- "Date"
+    #class(import_tables$DF_conc$SampleDate) <- "Date"
     
     import_tables$DF_conc$WellName[1] <- "Sample Well"
-    import_tables$DF_conc$SampleDate  <- Sys.Date()
+    #import_tables$DF_conc$SampleDate  <- Sys.Date()
     import_tables$DF_conc$Units[1] <- "ug/l"
     
   }
@@ -2161,6 +2161,27 @@ GWWellReportModal<-function(csite){
           easyClose = FALSE, footer = NULL))
       })
     }
+    
+    # Convert SampleDate to Date
+    if (is.character(DF$SampleDate)) {
+      
+      DF$SampleDate <- as.Date(
+        lubridate::parse_date_time(
+          DF$SampleDate,
+          orders = c(
+            "ymd",
+            "dmy",
+            "mdy",
+            "d B Y",
+            "d b Y"
+          ),
+          truncated = 0,
+          quiet = TRUE
+        )
+      )
+      
+    }
+    
     
     import_tables$DF_conc <- DF  # update import tables
   })
@@ -2257,7 +2278,6 @@ GWWellReportModal<-function(csite){
   
   observeEvent(input$save_button_nd, {
     import_tables$Coord_unit <- input$coord_unit_nd
-    
     importData(input$dname_nd)
   })
   
