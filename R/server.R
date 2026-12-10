@@ -2716,9 +2716,14 @@ GWWellReportModal<-function(csite){
       cat("* in observe: input$tbl_conc_ed\n")
     
     if (is.null(input$tbl_conc_ed)) {
+      
       DF <- import_tables$DF_conc
+      
     } else {
+
       DF <- hot_to_r(input$tbl_conc_ed)
+      DF$SampleDate<-as.Date(DF$SampleDate) #fix for rhandontable date issue. 
+      
     }
     
     import_tables$DF_conc <- DF  # update import tables
@@ -2745,13 +2750,15 @@ GWWellReportModal<-function(csite){
     well_choices <- unique(import_tables$DF_well$WellName)
     well_choices <- as.list(well_choices[which(well_choices != "")]) 
     
-
+    DF$SampleDate <- format(DF$SampleDate, "%Y-%m-%d") #Fix for rhandsontable Date Issue
+    
     hot <- rhandsontable::rhandsontable(DF, #useTypes = FALSE, 
                                         stretchH = "all", height = 605) %>%
       hot_context_menu(allowColEdit = FALSE) %>% # if useTypes = TRUE, allowColEdit will be FALSE anyway
       hot_col(col = "WellName", type = "dropdown", source = well_choices, strict = TRUE) %>%
       hot_col(col = "Units", type = "dropdown", source = conc_units) %>%
       hot_col(col = "Flags", type = "dropdown", source = conc_flags) 
+      hot <- hot %>% hot_col(col = "SampleDate", type = "date", dateFormat = "YYYY-MM-DD",allowInvalid = TRUE)
     
     # With this other formats still produce "Invalid date". correctFormat is set to TRUE.
     #hot <- hot %>% hot_col(col = "SampleDate", type = "date", allowInvalid = TRUE)
