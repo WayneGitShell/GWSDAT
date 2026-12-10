@@ -258,6 +258,8 @@ uiImportExcelData <- function(csite_list) {
                         textInput("dname_xls", label = "Data Name", value = getValidDataName(csite_list)),
                         fileInput('excel_import_file', 'Excel File', accept = c(".xls", ".xlsx")),
                         # MIME type .xlsx: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                        selectInput("coord_unit_Excel", label = "Coordinate Unit", choices = c("None"="","metres"="metres","feet"="feet"),#coord_units,
+                                    selected = "None", width = "50%"),
                         "Add multiple shape files by using Shift- or Ctrl- inside the Open Dialog.",
                         fileInput('shape_files_xls', 'Add Shape Files', accept = c('.shp','.shx', '.dbf', '.sbn', '.sbx', '.fbn','.fbx','.ain','.aih','.atx','.ixs','.mxs','.prj','.xml','.cpg'),
                                   multiple = TRUE),

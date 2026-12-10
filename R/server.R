@@ -2596,6 +2596,11 @@ GWWellReportModal<-function(csite){
     import_tables$DF_well <- dtmp$well_data
     import_tables$Coord_unit <- dtmp$coord_unit
     
+    # Preselect the unit found in the file; the user can still change it.
+    file_unit <- as.character(dtmp$coord_unit)[1]
+    updateSelectInput(session, "coord_unit_Excel",
+                      selected = if (!is.na(file_unit) && file_unit %in% c("metres", "feet")) file_unit else "")
+    
     # Disabled for now, because Shape Files are manually uploaded.
     # import_tables$shape_files <<- dtmp$shape_files
     # Switch to tabPanel with table
@@ -2670,6 +2675,7 @@ GWWellReportModal<-function(csite){
   
   observeEvent(input$import_button_xls, {
     
+    import_tables$Coord_unit <- input$coord_unit_Excel
     
     ret<-importData(input$dname_xls, "excel")
     #ret<<-ret
