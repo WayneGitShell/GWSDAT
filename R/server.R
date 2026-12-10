@@ -2162,27 +2162,7 @@ GWWellReportModal<-function(csite){
       })
     }
     
-    # Convert SampleDate to Date
-    if (is.character(DF$SampleDate)) {
-      
-      DF$SampleDate <- as.Date(
-        lubridate::parse_date_time(
-          DF$SampleDate,
-          orders = c(
-            "ymd",
-            "dmy",
-            "mdy",
-            "d B Y",
-            "d b Y"
-          ),
-          truncated = 0,
-          quiet = TRUE
-        )
-      )
-      
-    }
-    
-    
+    # SampleDate is kept as text while editing; it is converted when saving.
     import_tables$DF_conc <- DF  # update import tables
   })
   
@@ -2278,6 +2258,38 @@ GWWellReportModal<-function(csite){
   
   observeEvent(input$save_button_nd, {
     import_tables$Coord_unit <- input$coord_unit_nd
+    
+    # Convert the text SampleDate to Date class only now.
+    DF <- import_tables$DF_conc
+    if (is.character(DF$SampleDate)) {
+      date_orders <- c("ymd", "dmy", "mdy", "d B Y", "d b Y")
+      txt <- DF$SampleDate[!is.na(DF$SampleDate) & DF$SampleDate != ""]
+      
+      # Report which order(s) lubridate matched, and how many dates each parsed.
+      n_ok <- vapply(date_orders, function(o)
+        sum(!is.na(lubridate::parse_date_time(txt, orders = o, truncated = 0, quiet = TRUE))),
+        numeric(1))
+      
+      # Use ONE format for all dates: the first (by priority) that parses the most values.
+      used <- if (length(txt) > 0 && any(n_ok > 0)) date_orders[which.max(n_ok)] else date_orders
+      
+      if (length(txt) > 0) {
+        if (!any(n_ok > 0)) {
+          showNotification("SampleDate: no date format recognised.", type = "warning", duration = 10)
+        } else {
+          msg <- paste0("SampleDate format used by lubridate: ", used, " (",
+                        max(n_ok), " of ", length(txt), " dates parsed)")
+          showNotification(msg, type = if (max(n_ok) < length(txt)) "warning" else "message",
+                           duration = 10)
+        }
+      }
+      
+      DF$SampleDate <- as.Date(
+        lubridate::parse_date_time(DF$SampleDate, orders = used,
+                                   truncated = 0, quiet = TRUE))
+      import_tables$DF_conc <- DF
+    }
+    
     importData(input$dname_nd)
   })
   
