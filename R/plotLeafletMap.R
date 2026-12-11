@@ -777,6 +777,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             }
           });
         }
+        // Leaflet defers layer creation while the widget is hidden.
         map.whenReady(function() {
           setTimeout(function() {
             if (el.gwsdatActiveMap !== map || !el.isConnected) return;
