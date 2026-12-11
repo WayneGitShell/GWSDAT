@@ -3420,6 +3420,7 @@ GWWellReportModal<-function(csite){
     if(!is.null(GWSDAT_Options[["ExcelDataFilename"]])){
       
       #ret<-readExcel(opt$ExcelDataFilename,sheet="GWSDAT Basic Example")
+      GWSDAT_Options$ExcelDataFilename<-list(datapath=GWSDAT_Options$ExcelDataFilename)
       ret<-readExcel(GWSDAT_Options$ExcelDataFilename)
       solute_data<-ret$conc_data
       well_data<-list(data=ret$well_data[,c("WellName","XCoord","YCoord","Aquifer")],coord_unit=ret$coord_unit[1])
