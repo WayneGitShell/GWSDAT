@@ -76,7 +76,8 @@ formatData <- function(solute_data, sample_loc) {
   sample_loc$data <- unique(sample_loc$data)
   
   #### Add georeferencing formatting to formatData. 
-  if(grep("epsg", sample_loc$coord_unit)){
+  #if(grep("epsg", sample_loc$coord_unit)){
+  if (isTRUE(grepl("epsg", sample_loc$coord_unit, ignore.case = TRUE))) {
     
     #sample_loc$origdata<-sample_loc$data
     sample_loc$data$LONGITUDE<-sample_loc$data$XCoord
