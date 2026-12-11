@@ -986,6 +986,8 @@ server <- function(input, output, session) {
     
     #cat("* entering image_plot()\n")
 
+    dataLoaded()
+
     # React to new fitted model.
     BP_modelfit_done()
 

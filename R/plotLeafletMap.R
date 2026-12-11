@@ -16,7 +16,7 @@ xy_to_latlon <- function(x, y, lat0, lon0) {
   lat <- lat0 + (y / R) * 180 / pi
   lon <- lon0 + (x / (R * cos(lat0 * pi / 180))) * 180 / pi
   
-  data.frame(LATITUDE = lat, LONGITUDE = lon)
+  list(LATITUDE = lat, LONGITUDE = lon)
 }
 
 
