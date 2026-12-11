@@ -2262,7 +2262,7 @@ GWWellReportModal<-function(csite){
     # Convert the text SampleDate to Date class only now.
     DF <- import_tables$DF_conc
     if (is.character(DF$SampleDate)) {
-      date_orders <- c("ymd", "dmy", "mdy", "d B Y", "d b Y")
+      date_orders <- c("dmy", "mdy", "ymd")
       txt <- DF$SampleDate[!is.na(DF$SampleDate) & DF$SampleDate != ""]
       
       # Report which order(s) lubridate matched, and how many dates each parsed.
