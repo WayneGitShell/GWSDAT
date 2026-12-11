@@ -1,16 +1,28 @@
 
-# make_raster_surface <- function(csite,substance, timepoint, UseReducedWellSet,
-#                                 dat = interpConc(csite, substance, timepoint, UseReducedWellSet)$data) {
-#   dat1 <- expand.grid(x = dat$x, y = dat$y)
-#   dat1$z <- as.numeric(dat$z)
-#   
-#   r <- raster::raster(raster::extent(dat1[, c("x", "y")]), ncol = 100, nrow = 100)
-#   r <- raster::rasterize(dat1[, c("x", "y")], r, dat1$z, fun = mean)
-#   #raster::crs(r) <- sp::CRS("EPSG:4269")
-#   raster::crs(r) <- "+init=epsg:4326"
-#   #crs(r) <- "+init=epsg:4269"
-#   r
-#}
+latlon_to_xy <- function(lat, lon, lat0, lon0) {
+  
+  R <- 6371000  # Earth radius, metres
+  
+  x <- R * (lon - lon0) * pi / 180 * cos(lat0 * pi / 180)
+  y <- R * (lat - lat0) * pi / 180
+  
+  data.frame(XCoord = x, YCoord = y)
+}
+
+xy_to_latlon <- function(x, y, lat0, lon0) {
+  
+  R <- 6371000
+  
+  lat <- lat0 + (y / R) * 180 / pi
+  lon <- lon0 + (x / (R * cos(lat0 * pi / 180))) * 180 / pi
+  
+  data.frame(LATITUDE = lat, LONGITUDE = lon)
+}
+
+
+
+
+
 
 make_raster_surface <- function(dat, crs = "+init=epsg:4326") {
   dat1 <- expand.grid(x = dat$x, y = dat$y)
