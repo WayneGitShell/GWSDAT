@@ -151,7 +151,7 @@ readExcel <- function(filein, sheet = NULL) {
         coord_unit <- as.character(well_data$CoordUnits[1])
         #if (length(coord_unit) == 0 || is.na(coord_unit)) coord_unit <- "metres"
         if (length(coord_unit) == 0 || is.na(coord_unit)) coord_unit <- ""
-        if(!coord_unit %in% c("","feet","metres")){coord_unit <- ""} #default to no units if erroneous unit entered.
+        if(!coord_unit %in% c("","feet","metres","epsg:4269","epsg:4326")){coord_unit <- ""} #default to no units if erroneous unit entered.
         
         
         well_data<-well_data[,setdiff(names(well_data),"CoordUnits")]
@@ -309,7 +309,7 @@ readWellCoords <- function(input_file, valid_header, ...) {
     coord_unit <- ""
     
   }
-  if(!coord_unit %in% c("","feet","metres")){coord_unit <- ""} #default to no units if erroneous unit entered.
+  if(!coord_unit %in% c("","feet","metres","epsg:4269","epsg:4326")){coord_unit <- ""} #default to no units if erroneous unit entered.
   
   # If no Aquifer field was found, add one with blank strings.
   if (!"aquifer" %in% tolower(names(DF))) {

@@ -2631,7 +2631,7 @@ GWWellReportModal<-function(csite){
     # Preselect the unit found in the file; the user can still change it.
     file_unit <- as.character(dtmp$coord_unit)[1]
     updateSelectInput(session, "coord_unit_Excel",
-                      selected = if (!is.na(file_unit) && file_unit %in% c("metres", "feet")) file_unit else "")
+                      selected = if (!is.na(file_unit) && file_unit %in% c("metres", "feet", "epsg:4269", "epsg:4326")) file_unit else "")
     
     # Disabled for now, because Shape Files are manually uploaded.
     # import_tables$shape_files <<- dtmp$shape_files
