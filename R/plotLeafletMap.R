@@ -716,64 +716,6 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             legend.getContainer().style.display = group && this.hasLayer(group) ? '' : 'none';
           }
         };
-        map.on('overlayadd overlayremove groupadd groupremove', function() {
-          LeafletWidget.methods.gwsdatSyncLegend.call(map);
-        });
-        if (data.image) {
-          LeafletWidget.methods.gwsdatAddPlanarImage.call(
-            map, data.image, data.bounds, data.imageGroup, data.surfaceOpacity
-          );
-        }
-        LeafletWidget.methods.gwsdatSyncLegend.call(map);
-        var flowLayer = L.layerGroup().addTo(map);
-        var currentArrows = [];
-        function updateHeads() {
-          currentArrows.forEach(function(arrow) {
-            var start = map.latLngToLayerPoint(arrow.start);
-            var end = map.latLngToLayerPoint(arrow.end);
-            var dx = end.x - start.x, dy = end.y - start.y;
-            var length = Math.sqrt(dx * dx + dy * dy);
-            if (!length) {
-              arrow.head.setLatLngs([]);
-              return;
-            }
-            var ux = dx / length, uy = dy / length;
-            var size = Math.min(9.6, length * 0.45);
-            var c = Math.sqrt(3) / 2, s = 0.5;
-            var left = L.point(end.x - size * (c * ux - s * uy),
-                               end.y - size * (c * uy + s * ux));
-            var right = L.point(end.x - size * (c * ux + s * uy),
-                                end.y - size * (c * uy - s * ux));
-            arrow.head.setLatLngs([map.layerPointToLatLng(left), arrow.end,
-                                   map.layerPointToLatLng(right)]);
-          });
-        }
-        function updateFlowArrows(arrows) {
-          flowLayer.clearLayers();
-          currentArrows = arrows;
-          arrows.forEach(function(arrow) {
-            L.polyline([arrow.start, arrow.end], {
-              color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
-            }).addTo(flowLayer);
-            arrow.head = L.polyline([], {
-              color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
-            }).addTo(flowLayer);
-          });
-          updateHeads();
-        }
-        el.gwsdatUpdateFlowArrows = updateFlowArrows;
-        if (window.Shiny && !window.gwsdatFlowHandlerRegistered) {
-          window.gwsdatFlowHandlerRegistered = true;
-          Shiny.addCustomMessageHandler('gwsdatLeafletFlowArrows', function(message) {
-            var target = document.getElementById(message.mapId);
-            if (target && target.gwsdatUpdateFlowArrows) {
-              target.gwsdatUpdateFlowArrows(message.arrows);
-            }
-          });
-        }
-        updateFlowArrows(data.arrows);
-        map.on('zoomend', updateHeads);
-
         LeafletWidget.methods.gwsdatUpdateAxes = function(axes) {
           var map = this;
           if (!map.gwsdatAxes) {
@@ -820,9 +762,83 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           axisLabel([axes.ymid, axes.frame[0][1]], '',
             'right:' + axes.ytitleOffset + 'px;top:0;transform:translateY(-50%) rotate(-90deg)');
         };
-        if (data.axes) {
-          LeafletWidget.methods.gwsdatUpdateAxes.call(map, data.axes);
+
+        el.gwsdatActiveMap = map;
+        el.gwsdatPendingArrows = null;
+        el.gwsdatUpdateFlowArrows = function(arrows) {
+          el.gwsdatPendingArrows = arrows;
+        };
+        if (window.Shiny && !window.gwsdatFlowHandlerRegistered) {
+          window.gwsdatFlowHandlerRegistered = true;
+          Shiny.addCustomMessageHandler('gwsdatLeafletFlowArrows', function(message) {
+            var target = document.getElementById(message.mapId);
+            if (target && target.gwsdatUpdateFlowArrows) {
+              target.gwsdatUpdateFlowArrows(message.arrows);
+            }
+          });
         }
+        map.whenReady(function() {
+          setTimeout(function() {
+            if (el.gwsdatActiveMap !== map || !el.isConnected) return;
+            map.on('overlayadd overlayremove groupadd groupremove', function() {
+              LeafletWidget.methods.gwsdatSyncLegend.call(map);
+            });
+            var imageGroup = map.layerManager.getLayerGroup(data.imageGroup, false);
+            var hasImage = false;
+            if (imageGroup) imageGroup.eachLayer(function(layer) {
+              if (layer instanceof L.ImageOverlay) hasImage = true;
+            });
+            if (data.image && !hasImage && map.gwsdatConcentrationGroup === data.imageGroup) {
+              LeafletWidget.methods.gwsdatAddPlanarImage.call(
+                map, data.image, data.bounds, data.imageGroup, data.surfaceOpacity
+              );
+            }
+            LeafletWidget.methods.gwsdatSyncLegend.call(map);
+            var flowLayer = L.layerGroup().addTo(map);
+            var currentArrows = [];
+            function updateHeads() {
+              currentArrows.forEach(function(arrow) {
+                var start = map.latLngToLayerPoint(arrow.start);
+                var end = map.latLngToLayerPoint(arrow.end);
+                var dx = end.x - start.x, dy = end.y - start.y;
+                var length = Math.sqrt(dx * dx + dy * dy);
+                if (!length) {
+                  arrow.head.setLatLngs([]);
+                  return;
+                }
+                var ux = dx / length, uy = dy / length;
+                var size = Math.min(9.6, length * 0.45);
+                var c = Math.sqrt(3) / 2, s = 0.5;
+                var left = L.point(end.x - size * (c * ux - s * uy),
+                                   end.y - size * (c * uy + s * ux));
+                var right = L.point(end.x - size * (c * ux + s * uy),
+                                    end.y - size * (c * uy - s * ux));
+                arrow.head.setLatLngs([map.layerPointToLatLng(left), arrow.end,
+                                       map.layerPointToLatLng(right)]);
+              });
+            }
+            function updateFlowArrows(arrows) {
+              flowLayer.clearLayers();
+              currentArrows = arrows;
+              arrows.forEach(function(arrow) {
+                L.polyline([arrow.start, arrow.end], {
+                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+                }).addTo(flowLayer);
+                arrow.head = L.polyline([], {
+                  color: 'blue', weight: 2, opacity: 1, pane: 'flows', interactive: false
+                }).addTo(flowLayer);
+              });
+              updateHeads();
+            }
+            el.gwsdatUpdateFlowArrows = updateFlowArrows;
+            updateFlowArrows(el.gwsdatPendingArrows || data.arrows);
+            el.gwsdatPendingArrows = null;
+            map.on('zoomend', updateHeads);
+            if (data.axes && !map.gwsdatAxes) {
+              LeafletWidget.methods.gwsdatUpdateAxes.call(map, data.axes);
+            }
+          }, 0);
+        });
       }
     ", data = list(
       arrows = flow_arrows,
