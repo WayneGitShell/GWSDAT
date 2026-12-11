@@ -232,10 +232,30 @@ readConcData <- function(input_file, valid_header, ...) {
   if (is.numeric(DF$SampleDate) | is.integer(DF$SampleDate))
     # An integer value indicates Excel time. This is _not_ Unix time!
     DF$SampleDate <- excelDate2Date(floor(as.numeric(as.character(DF$SampleDate)))) 
-  else
-    # Expects string input with format "yyyy-mm-dd" or "yyyy/mm/dd".
-    #  Uses 'lubridate' 
-    DF$SampleDate <- as.Date(parse_date_time(as.character(DF$SampleDate),orders=c("dmy", "mdy", "ymd")))  
+  else {
+    # Expects string input. Uses 'lubridate'. ONE format is applied to all dates:
+    # the first (by priority) that parses the most values.
+    date_orders <- c("dmy", "mdy", "ymd")
+    txt <- as.character(DF$SampleDate)
+    txt_valid <- txt[!is.na(txt) & txt != ""]
+    
+    n_ok <- vapply(date_orders, function(o)
+      sum(!is.na(lubridate::parse_date_time(txt_valid, orders = o, quiet = TRUE))), numeric(1))
+    
+    used <- if (any(n_ok > 0)) date_orders[which.max(n_ok)] else date_orders
+    
+    if (length(txt_valid) > 0) {
+      if (any(n_ok > 0))
+        showNotification(paste0("SampleDate format used: ", used, " (", max(n_ok), " of ",
+                                length(txt_valid), " dates parsed)"),
+                         type = if (max(n_ok) < length(txt_valid)) "warning" else "message",
+                         duration = 10)
+      else
+        showNotification("SampleDate: no date format recognised.", type = "warning", duration = 10)
+    }
+    
+    DF$SampleDate <- as.Date(lubridate::parse_date_time(txt, orders = used, quiet = TRUE))
+  }
   
   
   # Check the dates
