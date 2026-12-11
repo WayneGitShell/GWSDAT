@@ -2453,6 +2453,7 @@ GWWellReportModal<-function(csite){
     DF <- readWellCoords(inFile$datapath, well_header, header = TRUE, #input$header, 
                          sep = input$sep, quote = input$quote) 
     
+    
     # If there was a problem reading the data, reset the file input control and return.
     if (is.null(DF)) {
       shinyjs::reset("well_coord_csv")
@@ -2463,7 +2464,8 @@ GWWellReportModal<-function(csite){
     import_tables$DF_well <- DF$data
     import_tables$Coord_unit <- DF$coord_unit
     
-    
+    updateSelectInput(session, "coord_unit_csv",
+                      selected = if (!is.na(DF$coord_unit) && DF$coord_unit %in% c("metres", "feet", "epsg:4269", "epsg:4326")) DF$coord_unit else "")
     # Switch to tabPanel with table.
     updateTabsetPanel(session, "tabbox_csv_import", selected = "Well Coordinates")
   })
@@ -2491,8 +2493,9 @@ GWWellReportModal<-function(csite){
   
   observeEvent(input$import_button_csv, {
     
-    
+    import_tables$Coord_unit <- input$coord_unit_csv
     ret<-importData(input$dname_csv)
+    
     
     #if(class(ret)=="dialogBox"){
     if(inherits(ret,"dialogBox")){

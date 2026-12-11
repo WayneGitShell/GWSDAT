@@ -198,7 +198,8 @@ uiImportCSVData <- function(valid_data_name) {
                         "Add multiple shape files by using Shift- or Ctrl- inside the Open Dialog.",
                         fileInput('shape_files_csv', 'Add Shape Files', accept = c('.shp','.shx', '.dbf', '.sbn', '.sbx', '.fbn','.fbx','.ain','.aih','.atx','.ixs','.mxs','.prj','.xml','.cpg'),
                                   multiple = TRUE),
-                        
+                        selectInput("coord_unit_csv", label = "Coordinate Unit", choices = c("None"="","metres"="metres","feet"="feet","epsg:4269"="epsg:4269","epsg:4326"="epsg:4326"),#coord_units,
+                                    selected = "None", width = "50%"),
                         hr(),
                         "Change the format of the CSV file in case it can not be read properly.",
                         #checkboxInput('header', 'Header is Present', TRUE),
@@ -257,12 +258,12 @@ uiImportExcelData <- function(csite_list) {
                         hr(),
                         textInput("dname_xls", label = "Data Name", value = getValidDataName(csite_list)),
                         fileInput('excel_import_file', 'Excel File', accept = c(".xls", ".xlsx")),
-                        # MIME type .xlsx: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-                        selectInput("coord_unit_Excel", label = "Coordinate Unit", choices = c("None"="","metres"="metres","feet"="feet","epsg:4269"="epsg:4269","epsg:4326"="epsg:4326"),#coord_units,
-                                    selected = "None", width = "50%"),
                         "Add multiple shape files by using Shift- or Ctrl- inside the Open Dialog.",
                         fileInput('shape_files_xls', 'Add Shape Files', accept = c('.shp','.shx', '.dbf', '.sbn', '.sbx', '.fbn','.fbx','.ain','.aih','.atx','.ixs','.mxs','.prj','.xml','.cpg'),
                                   multiple = TRUE),
+                        # MIME type .xlsx: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+                        selectInput("coord_unit_Excel", label = "Coordinate Unit", choices = c("None"="","metres"="metres","feet"="feet","epsg:4269"="epsg:4269","epsg:4326"="epsg:4326"),#coord_units,
+                                    selected = "None", width = "50%"),
                         actionButton("reset_xls_import", label = "Reset"),
                         actionButton("import_button_xls", label = "Import", icon("arrow-down"), 
                                      style = "color: #fff; background-color: #337ab7; border-color: #2e6da4")

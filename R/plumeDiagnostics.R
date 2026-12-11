@@ -178,7 +178,9 @@ CalcPlumeStats <- function(model, AggDate, cL, plume_thresh, type, units){
 
 PlumeUnitHandlingFunc <- function(LengthUnit, rgUnits, PlumeMass, PlumeArea){
   
-  if(grep("epsg", LengthUnit)){LengthUnit <- "metres"} ### georeferenced coordinates are always converted to metres for length calculations...
+  ### georeferenced coordinates are always converted to metres for length calculations...
+  if (isTRUE(grepl("epsg", LengthUnit, ignore.case = TRUE))) {LengthUnit <- "metres"}
+  
   
   if (is.null(LengthUnit) || LengthUnit=="" ) {
     
