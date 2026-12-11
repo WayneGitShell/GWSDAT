@@ -78,7 +78,7 @@ formatData <- function(solute_data, sample_loc) {
   #### Add georeferencing formatting to formatData. 
   if(grep("epsg", sample_loc$coord_unit)){
     
-    sample_loc$origdata<-sample_loc$data
+    #sample_loc$origdata<-sample_loc$data
     sample_loc$data$LONGITUDE<-sample_loc$data$XCoord
     sample_loc$data$LATITUDE<-sample_loc$data$YCoord
     sample_loc$data$LAT0<-mean(sample_loc$data$LATITUDE,na.rm=T)
