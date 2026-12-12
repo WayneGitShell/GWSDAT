@@ -244,7 +244,7 @@ readConcData <- function(input_file, valid_header, ...) {
     
     used <- if (any(n_ok > 0)) date_orders[which.max(n_ok)] else date_orders
     
-    if (length(txt_valid) > 0) {
+    if (!identical(.GlobalEnv$APP_RUN_MODE, "SingleData") && length(txt_valid) > 0) {
       if (any(n_ok > 0))
         showNotification(paste0("SampleDate format used: ", used, " (", max(n_ok), " of ",
                                 length(txt_valid), " dates parsed)"),
