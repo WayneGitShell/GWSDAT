@@ -470,8 +470,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       }
       map <- leaflet::addCircleMarkers(
         map, lng = circle_x, lat = circle_y, radius = 2.7 * sizes,
-        group = concentration_group, color = "black", weight = 1, opacity = 1,
-        fillColor = colour_key$colours[bins[selected]], fillOpacity = 1,
+        group = concentration_group, color = "black", weight = 1, opacity = surface_opacity,
+        fillColor = colour_key$colours[bins[selected]], fillOpacity = surface_opacity,
         options = leaflet::pathOptions(pane = "surface", interactive = FALSE)
       )
     }
@@ -606,8 +606,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       # Match the default 72-dpi spatial image's pch circle size in CSS pixels.
       map <- leaflet::addCircleMarkers(
         map, lng = circle_x, lat = circle_y, radius = 2.7 * sizes,
-        group = concentration_group, color = "black", weight = 1, opacity = 1,
-        fillColor = fills, fillOpacity = 1,
+        group = concentration_group, color = "black", weight = 1, opacity = surface_opacity,
+        fillColor = fills, fillOpacity = surface_opacity,
         options = leaflet::pathOptions(pane = "surface", interactive = FALSE)
       )
     }
@@ -769,9 +769,15 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           this.layerManager.addLayer(image, 'image', null, group);
         };
         LeafletWidget.methods.gwsdatSetSurfaceOpacity = function(opacity) {
-          var group = this.layerManager.getLayerGroup('Concentration surface', false);
+          var group = this.layerManager.getLayerGroup(this.gwsdatConcentrationGroup, false);
           if (group) {
-            group.eachLayer(function(layer) { layer.setOpacity(opacity); });
+            group.eachLayer(function(layer) {
+              if (typeof layer.setOpacity === 'function') {
+                layer.setOpacity(opacity);
+              } else if (typeof layer.setStyle === 'function') {
+                layer.setStyle({opacity: opacity, fillOpacity: opacity});
+              }
+            });
           }
         };
         LeafletWidget.methods.gwsdatSyncLegend = function() {

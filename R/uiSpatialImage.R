@@ -98,7 +98,7 @@ uiSpatialImage <- function(csite, img_frmt) {
                            tabPanel("Spatial Map",
                                     leaflet::leafletOutput("LeafletMap", height = "720px"),
                                     if ("LATITUDE" %in% names(csite$All.Data$sample_loc$data)) {
-                                      sliderInput("leaflet_surface_opacity", "Concentration surface opacity",
+                                      sliderInput("leaflet_surface_opacity", "Concentration / NAPL opacity",
                                                   min = 0, max = 100, value = 70, step = 5,
                                                   post = "%", width = "300px")
                                     },

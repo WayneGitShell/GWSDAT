@@ -1121,7 +1121,7 @@ server <- function(input, output, session) {
     opacity <- input$leaflet_surface_opacity
     if (!is.numeric(opacity) || length(opacity) != 1L ||
         !is.finite(opacity) || opacity < 0 || opacity > 100) {
-      showNotification("Surface opacity must be between 0 and 100 percent.",
+      showNotification("Concentration / NAPL opacity must be between 0 and 100 percent.",
                        type = "error", duration = 10)
       return()
     }
