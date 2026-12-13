@@ -12,9 +12,9 @@ calcTrafficLights <- function(All.Data, Fitted.Data, smThreshSe = 1.1512, smMeth
     Cont.Data$AggDate[which(Cont.Data$SampleDate == max(Cont.Data$SampleDate))]
     #print(Cont.Data$ND)
     
-    ind.minus1<-approx(Cont.Data$SampleDate,as.numeric(Cont.Data$ND),xout=All.Time.Evals-1)$y
-    ind<-approx(Cont.Data$SampleDate,as.numeric(Cont.Data$ND),xout=All.Time.Evals)$y
-    ind.plus1<-approx(Cont.Data$SampleDate,as.numeric(Cont.Data$ND),xout=All.Time.Evals+1)$y
+    ind.minus1<-approx(x=Cont.Data$SampleDate,y=as.numeric(Cont.Data$ND),ties=mean,xout=All.Time.Evals-1)$y
+    ind<-approx(x=Cont.Data$SampleDate,y=as.numeric(Cont.Data$ND),ties=mean,xout=All.Time.Evals)$y
+    ind.plus1<-approx(x=Cont.Data$SampleDate,y=as.numeric(Cont.Data$ND),ties=mean,xout=All.Time.Evals+1)$y
     cl<-cbind(ind.minus1,ind,ind.plus1)
     lookup<-apply(cl,1,mean,na.rm=T)
     lookup[is.nan(lookup)]<-NA
