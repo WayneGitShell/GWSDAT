@@ -1061,6 +1061,22 @@ server <- function(input, output, session) {
     })
   })
 
+  observeEvent(input$save_leaflet_plot, {
+    req(input$export_format_leaflet)
+    if (!input$export_format_leaflet %in% c("png", "jpg")) {
+      showNotification("Unsupported map image format.", type = "error")
+      return()
+    }
+    leaflet::invokeMethod(
+      leaflet::leafletProxy("LeafletMap", session = session), NULL,
+      "gwsdatExportMap", input$export_format_leaflet
+    )
+  }, ignoreInit = TRUE)
+
+  observeEvent(input$leaflet_export_error, {
+    showNotification(input$leaflet_export_error, type = "error", duration = 10)
+  }, ignoreInit = TRUE)
+
   observeEvent(list(input$timepoint_sp_idx, input$solute_select_sp,
                     input$solute_conc_contour, input$imageplot_type,
                     input$imageplot_options, input$gw_flows,

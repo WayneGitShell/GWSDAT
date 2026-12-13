@@ -251,10 +251,19 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   }
   if (georeferenced && !is_proxy) {
     map <- map |>
-      leaflet::addProviderTiles(leaflet::providers$Esri.WorldImagery, group = "Aerial") |>
-      leaflet::addProviderTiles(leaflet::providers$OpenStreetMap, group = "Street map")
+      leaflet::addProviderTiles(leaflet::providers$Esri.WorldImagery, group = "Aerial",
+                                options = leaflet::providerTileOptions(crossOrigin = TRUE)) |>
+      leaflet::addProviderTiles(leaflet::providers$OpenStreetMap, group = "Street map",
+                                options = leaflet::providerTileOptions(crossOrigin = TRUE))
   }
   if (!is_proxy) {
+    # EasyPrint supplies the browser-side image capture and file-saving libraries.
+    map <- leaflet.extras2::addEasyprint(
+      map, options = leaflet.extras2::easyprintOptions(
+        sizeModes = "CurrentSize", exportOnly = TRUE, hidden = TRUE,
+        hideControlContainer = FALSE, filename = "GWSDAT_Map"
+      )
+    )
     map <- map |>
       leaflet::addMapPane("surface", zIndex = 410) |>
       leaflet::addMapPane("gw-contours", zIndex = 413) |>
@@ -681,6 +690,48 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       function(el, x, data) {
         var map = this;
         map.gwsdatConcentrationGroup = data.imageGroup;
+        LeafletWidget.methods.gwsdatExportMap = function(format) {
+          var map = this;
+          function report(message) {
+            Shiny.setInputValue('leaflet_export_error', message, {priority: 'event'});
+          }
+          if (format !== 'png' && format !== 'jpg') {
+            report('Unsupported map image format.');
+            return;
+          }
+          var container = map.getContainer();
+          var size = map.getSize();
+          if (!size.x || !size.y || !container.isConnected) {
+            report('The map is not ready to export.');
+            return;
+          }
+          var images = container.querySelectorAll('img');
+          for (var i = 0; i < images.length; i++) {
+            if (!images[i].complete || !images[i].naturalWidth) {
+              report('Map images are still loading or could not be loaded. Please try again.');
+              return;
+            }
+          }
+          if (map.gwsdatExporting) return;
+          map.gwsdatExporting = true;
+          var options = {width: size.x, height: size.y, bgcolor: 'white'};
+          var capture = format === 'jpg' ? domtoimage.toJpeg : domtoimage.toPng;
+          Promise.resolve().then(function() {
+            return capture(container, options);
+          }).then(function(dataUrl) {
+            return fetch(dataUrl);
+          }).then(function(response) {
+            if (!response.ok) throw new Error('Could not create the image file.');
+            return response.blob();
+          }).then(function(blob) {
+            saveAs(blob, 'GWSDAT_Map.' + format);
+          }).catch(function(error) {
+            console.error('Map export failed:', error);
+            report('Map export failed. Check that the map images are accessible and try again.');
+          }).then(function() {
+            map.gwsdatExporting = false;
+          });
+        };
         LeafletWidget.methods.gwsdatSetConcentrationGroup = function(group) {
           var previous = this.gwsdatConcentrationGroup;
           if (previous === group) return;

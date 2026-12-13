@@ -22,6 +22,7 @@ Imports:
     Kendall,
     lattice,
     leaflet,
+    leaflet.extras2,
     lubridate,
     MASS,
     Matrix,

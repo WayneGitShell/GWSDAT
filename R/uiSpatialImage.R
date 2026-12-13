@@ -97,6 +97,13 @@ uiSpatialImage <- function(csite, img_frmt) {
                            ),
                            tabPanel("Spatial Map",
                                     leaflet::leafletOutput("LeafletMap", height = "720px"),
+                                    div(style = "display: inline-block;",
+                                        selectInput("export_format_leaflet", label = "Image format",
+                                                    choices = c("png", "jpg"), selected = "png")
+                                    ),
+                                    div(style = "display: inline-block; vertical-align:top; margin-top: 25px; margin-right: 10px",
+                                        actionButton("save_leaflet_plot", label = "Save Plot", icon = icon("download"))
+                                    ),
                                     if ("LATITUDE" %in% names(csite$All.Data$sample_loc$data)) {
                                       sliderInput("leaflet_surface_opacity", "Concentration surface opacity",
                                                   min = 0, max = 100, value = 70, step = 5,
