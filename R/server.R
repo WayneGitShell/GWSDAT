@@ -469,6 +469,7 @@ server <- function(input, output, session) {
     
     })
   
+  # Initialize the reduced model before plots react to the checkbox.
   observeEvent(input$ImplementReducedWellSet,{
     
     #If no wells selected in the first instance copy over existing fitted model - save times. 
