@@ -160,6 +160,11 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   y <- coords$YCoord
   contour <- csite$ui_attr$contour_selected
   napl_plot <- identical(contour, "NAPL-Circles")
+  map_title <- paste0(
+    if (substance != " ") paste0(substance, if (napl_plot) paste0(" (", csite$ui_attr$conc_unit_selected, ")"), " : "),
+    pasteAggLimit(timepoint, csite$GWSDAT_Options$Aggby),
+    if (csite$Aquifer != "") paste0(" : Aquifer-", csite$Aquifer)
+  )
   concentration_circle_plot <- contour %in% c(
     "Conc-Terrain-Circles", "Conc-Topo-Circles", "Conc-GreyScale-Circles"
   )
@@ -242,6 +247,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   is_proxy <- !is.null(proxy)
   map <- if (is_proxy) {
     leaflet::invokeMethod(proxy, NULL, "gwsdatSetConcentrationGroup", concentration_group) |>
+      leaflet::invokeMethod(NULL, "gwsdatSetMapTitle", map_title) |>
       leaflet::clearGroup("time-dependent") |>
       leaflet::clearGroup(concentration_group) |>
       leaflet::removeControl("concentration-legend") |>
@@ -690,6 +696,24 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       function(el, x, data) {
         var map = this;
         map.gwsdatConcentrationGroup = data.imageGroup;
+        LeafletWidget.methods.gwsdatSetMapTitle = function(title) {
+          var container = this.getContainer();
+          var label = container.querySelector('.gwsdat-map-title');
+          if (!label) {
+            var wrapper = document.createElement('div');
+            wrapper.style.cssText = 'position:absolute;top:10px;left:0;right:0;' +
+              'z-index:800;text-align:center;pointer-events:none';
+            label = document.createElement('span');
+            label.className = 'gwsdat-map-title';
+            label.style.cssText = 'display:inline-block;max-width:60%;padding:5px 10px;' +
+              'background:rgba(255,255,255,0.9);border-radius:4px;' +
+              'font-weight:bold;font-size:14px;line-height:1.3';
+            wrapper.appendChild(label);
+            container.appendChild(wrapper);
+          }
+          label.textContent = title;
+        };
+        LeafletWidget.methods.gwsdatSetMapTitle.call(map, data.title);
         LeafletWidget.methods.gwsdatExportMap = function(format) {
           var map = this;
           function report(message) {
@@ -926,7 +950,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         });
       }
     ", data = list(
-      arrows = flow_arrows,
+      arrows = flow_arrows, title = map_title,
       image = image, bounds = bounds, imageGroup = concentration_group,
       surfaceOpacity = surface_opacity,
       axes = axes,
