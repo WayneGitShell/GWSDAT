@@ -493,7 +493,7 @@ server <- function(input, output, session) {
         
     }
     
-  })
+  }, priority = 100)
   
   
   ## Update corresponding plume threshold values in UIOptions when updated in Spatial Plot. 
