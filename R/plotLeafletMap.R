@@ -714,7 +714,12 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           }
           if (map.gwsdatExporting) return;
           map.gwsdatExporting = true;
-          var options = {width: size.x, height: size.y, bgcolor: 'white'};
+          var options = {
+            width: size.x, height: size.y, bgcolor: 'white',
+            filter: function(node) {
+              return !node.classList || !node.classList.contains('leaflet-control-layers');
+            }
+          };
           var capture = format === 'jpg' ? domtoimage.toJpeg : domtoimage.toPng;
           Promise.resolve().then(function() {
             return capture(container, options);
