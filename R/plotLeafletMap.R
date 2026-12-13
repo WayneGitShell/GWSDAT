@@ -705,7 +705,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
               'z-index:800;text-align:center;pointer-events:none';
             label = document.createElement('span');
             label.className = 'gwsdat-map-title';
-            label.style.cssText = 'display:inline-block;max-width:60%;padding:5px 10px;' +
+            label.style.cssText = 'display:inline-block;box-sizing:border-box;max-width:60%;' +
+              'padding:5px 10px;overflow-wrap:anywhere;' +
               'background:rgba(255,255,255,0.9);border-radius:4px;' +
               'font-weight:bold;font-size:14px;line-height:1.3';
             wrapper.appendChild(label);
