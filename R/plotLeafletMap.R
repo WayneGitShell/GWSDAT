@@ -258,9 +258,11 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   if (georeferenced && !is_proxy) {
     map <- map |>
       leaflet::addProviderTiles(leaflet::providers$Esri.WorldImagery, group = "Aerial",
-                                options = leaflet::providerTileOptions(crossOrigin = TRUE)) |>
-      leaflet::addProviderTiles(leaflet::providers$OpenStreetMap, group = "Street map",
-                                options = leaflet::providerTileOptions(crossOrigin = TRUE))
+                                options = leaflet::providerTileOptions(crossOrigin = TRUE, maxZoom = 22)) |>
+      leaflet::addProviderTiles(leaflet::providers$OpenStreetMap.Mapnik, group = "Street map",
+                                options = leaflet::providerTileOptions(
+                                  crossOrigin = TRUE, maxZoom = 22, maxNativeZoom = 19
+                                ))
   }
   if (!is_proxy) {
     # EasyPrint supplies the browser-side image capture and file-saving libraries.
@@ -681,7 +683,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     map <- map |>
       leaflet::fitBounds(
         xlim[1], ylim[1], xlim[2], ylim[2],
-        options = if (georeferenced) list() else
+        options = if (georeferenced) list(maxZoom = 18) else
           list(paddingTopLeft = c(ytitle_offset + 40, 30), paddingBottomRight = c(30, 75))
       ) |>
       leaflet::addLayersControl(
