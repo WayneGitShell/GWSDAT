@@ -104,11 +104,13 @@ uiSpatialImage <- function(csite, img_frmt) {
                                     },
                                     div(style = "display: inline-block;",
                                         selectInput("export_format_leaflet", label = "Image format",
-                                                    choices = c("png", "jpg"), selected = "png")
+                                                    choices = c("png", "jpg", if ("pptx" %in% img_frmt) "pptx"),
+                                                    selected = "png")
                                     ),
                                     div(style = "display: inline-block; vertical-align:top; margin-top: 25px; margin-right: 10px",
                                         actionButton("save_leaflet_plot", label = "Save Plot", icon = icon("download"))
-                                    )),
+                                    ),
+                                    div(style = "display: none;", downloadButton("download_leaflet_pptx", "Download map"))),
                            tabPanel("Plume Mass, Area & Conc.",
                                     
                                     div(id = "plume_diagn_plot_div", withSpinner(plotOutput("plume_diagn_plot"))),

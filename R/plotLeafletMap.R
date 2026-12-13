@@ -695,7 +695,7 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           function report(message) {
             Shiny.setInputValue('leaflet_export_error', message, {priority: 'event'});
           }
-          if (format !== 'png' && format !== 'jpg') {
+          if (format !== 'png' && format !== 'jpg' && format !== 'pptx') {
             report('Unsupported map image format.');
             return;
           }
@@ -724,17 +724,26 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           Promise.resolve().then(function() {
             return capture(container, options);
           }).then(function(dataUrl) {
+            if (format === 'pptx') {
+              if (dataUrl.length > 28 * 1024 * 1024) {
+                throw new Error('The map image is too large for PowerPoint export.');
+              }
+              Shiny.setInputValue('leaflet_pptx_image', dataUrl, {priority: 'event'});
+              return null;
+            }
             return fetch(dataUrl);
           }).then(function(response) {
+            if (format === 'pptx') return null;
             if (!response.ok) throw new Error('Could not create the image file.');
             return response.blob();
           }).then(function(blob) {
-            saveAs(blob, 'GWSDAT_Map.' + format);
+            if (format !== 'pptx') saveAs(blob, 'GWSDAT_Map.' + format);
           }).catch(function(error) {
             console.error('Map export failed:', error);
-            report('Map export failed. Check that the map images are accessible and try again.');
-          }).then(function() {
+            report('Map export failed: ' + (error.message || 'Check that the map images are accessible.'));
             map.gwsdatExporting = false;
+          }).then(function() {
+            if (format !== 'pptx') map.gwsdatExporting = false;
           });
         };
         LeafletWidget.methods.gwsdatSetConcentrationGroup = function(group) {
@@ -820,6 +829,19 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         };
 
         el.gwsdatActiveMap = map;
+        if (window.Shiny && !window.gwsdatPptxHandlerRegistered) {
+          window.gwsdatPptxHandlerRegistered = true;
+          Shiny.addCustomMessageHandler('gwsdatLeafletPptxReady', function(message) {
+            var target = document.getElementById('LeafletMap');
+            if (target && target.gwsdatActiveMap) target.gwsdatActiveMap.gwsdatExporting = false;
+            if (message.ready) {
+              var download = document.getElementById('download_leaflet_pptx');
+              if (download) download.click();
+              else Shiny.setInputValue('leaflet_export_error',
+                'The PowerPoint download is unavailable.', {priority: 'event'});
+            }
+          });
+        }
         el.gwsdatPendingArrows = null;
         el.gwsdatUpdateFlowArrows = function(arrows) {
           el.gwsdatPendingArrows = arrows;

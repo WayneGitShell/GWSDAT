@@ -95,6 +95,67 @@ addPlotPPT <- function(imgfile, ppt_pres, width, height) {
 
 }
 
+writeLeafletMapPPT <- function(image, file) {
+  image_file <- tempfile(fileext = ".png")
+  on.exit(unlink(image_file), add = TRUE)
+  writeBin(image, image_file)
+  dimensions <- dim(png::readPNG(image_file, native = TRUE))
+  if (length(dimensions) != 2L || any(dimensions <= 0)) {
+    stop("The captured map image has invalid dimensions.")
+  }
+
+  presentation <- officer::read_pptx()
+  slide <- officer::slide_size(presentation)
+  scale <- min(slide$width / dimensions[2], slide$height / dimensions[1])
+  width <- dimensions[2] * scale
+  height <- dimensions[1] * scale
+  presentation <- officer::add_slide(presentation, layout = "Blank", master = "Office Theme")
+  presentation <- officer::ph_with(
+    presentation, officer::external_img(image_file),
+    location = officer::ph_location(
+      left = (slide$width - width) / 2, top = (slide$height - height) / 2,
+      width = width, height = height
+    )
+  )
+  print(presentation, target = file)
+}
+
+leafletPPTServer <- function(input, output, session) {
+  presentation <- shiny::reactiveVal(NULL)
+  output$download_leaflet_pptx <- shiny::downloadHandler(
+    filename = function() "GWSDAT_Map.pptx",
+    content = function(file) {
+      image <- presentation()
+      shiny::req(image)
+      writeBin(image, file)
+    },
+    contentType = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+  )
+  shiny::outputOptions(output, "download_leaflet_pptx", suspendWhenHidden = FALSE)
+
+  shiny::observeEvent(input$leaflet_pptx_image, {
+    result <- tryCatch({
+      data <- input$leaflet_pptx_image
+      prefix <- "data:image/png;base64,"
+      if (!is.character(data) || length(data) != 1L || is.na(data) ||
+          !startsWith(data, prefix) || nchar(data, type = "bytes") > 28 * 1024^2) {
+        stop("The captured map image is invalid or too large.")
+      }
+      image <- xfun::base64_decode(substring(data, nchar(prefix) + 1L, nchar(data)))
+      file <- tempfile(fileext = ".pptx")
+      on.exit(unlink(file), add = TRUE)
+      writeLeafletMapPPT(image, file)
+      readBin(file, "raw", n = file.info(file)$size)
+    }, error = function(e) {
+      shiny::showNotification(paste("PowerPoint export failed:", conditionMessage(e)),
+                              type = "error", duration = 10)
+      NULL
+    })
+    if (!is.null(result)) presentation(result)
+    session$sendCustomMessage("gwsdatLeafletPptxReady", list(ready = !is.null(result)))
+  }, ignoreInit = TRUE)
+}
+
 addPlotPPT_RDCOMClient <- function(imgfile, ppt_lst, width, height) {
   
   slide <- ppt_lst$pres[["Slides"]]$add(as.integer(max(1, ppt_lst$pres[["Slides"]]$Count() + 1)), 

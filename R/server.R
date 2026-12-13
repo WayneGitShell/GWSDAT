@@ -1063,7 +1063,7 @@ server <- function(input, output, session) {
 
   observeEvent(input$save_leaflet_plot, {
     req(input$export_format_leaflet)
-    if (!input$export_format_leaflet %in% c("png", "jpg")) {
+    if (!input$export_format_leaflet %in% c("png", "jpg", "pptx")) {
       showNotification("Unsupported map image format.", type = "error")
       return()
     }
@@ -1076,6 +1076,8 @@ server <- function(input, output, session) {
   observeEvent(input$leaflet_export_error, {
     showNotification(input$leaflet_export_error, type = "error", duration = 10)
   }, ignoreInit = TRUE)
+
+  leafletPPTServer(input, output, session)
 
   observeEvent(list(input$timepoint_sp_idx, input$solute_select_sp,
                     input$solute_conc_contour, input$imageplot_type,
