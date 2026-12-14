@@ -3424,6 +3424,7 @@ GWWellReportModal<-function(csite){
       progress$close()
       solute_data = tempDBdat$conc_data
       well_data$data= tempDBdat$well_data#, coord_unit = coord_unit)
+      well_data<-list(data= tempDBdat$well_data,coord_unit = tempDBdat$coord_unit)
     }
     
     
