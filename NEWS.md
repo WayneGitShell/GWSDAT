@@ -4,7 +4,7 @@
 
 -   Added support for EPSG:4269 and EPSG:4326 coordinate units in data import, with geographic coordinates converted for spatial analysis.
 
--   Added paginated PNG export for the Trends & Thresholds table. The Wells per image setting defaults to 40; numbered images repeat the table headings and are downloaded in one ZIP file. The colour legend can be exported separately as a PNG.
+-   Added paginated PNG export for the Trends & Thresholds table. The Wells per image setting defaults to 30; numbered images repeat the table headings and are downloaded in one ZIP file. The colour legend can be exported separately as a PNG.
 
 -   Improved data import and editing, including more consistent sample-date format detection and feedback when dates cannot be parsed.
 
