@@ -6,6 +6,8 @@
 
 -   Added paginated PNG export for the Trends & Thresholds table. The Wells per image setting defaults to 30; numbered images repeat the table headings and are downloaded in one ZIP file. The colour legend can be exported separately as a PNG.
 
+-   Extended the Well Report PowerPoint export to support multiple substances and monitoring wells. Plots are ordered by substance, then well, with all selected combinations arranged across slides using the chosen layout.
+
 -   Improved data import and editing, including more consistent sample-date format detection and feedback when dates cannot be parsed.
 
 -   Expanded optional database integration for installations that provide the database component.

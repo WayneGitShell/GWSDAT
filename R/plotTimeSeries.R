@@ -520,44 +520,56 @@ makeTimeSeriesPPT <- function(csite, fileout, substance, location, show_thresh,t
 
 
 makeTimeSeriesAnimationPPT <- function(csite, fileout, substance, location, Layout,show_thresh,timepoint,width = 600, height = 400){
-  
+  if (length(substance) == 0L || length(location) == 0L) {
+    stop("Select at least one substance and one monitoring well for the report.")
+  }
+  Layout <- switch(Layout, "1x1" = c(1, 1), "2x1" = c(2, 1),
+                   "1x2" = c(1, 2), "2x2" = c(2, 2),
+                   stop("Unsupported well report layout."))
+  plots <- expand.grid(location = location, substance = substance,
+                       stringsAsFactors = FALSE)
+  plots_per_slide <- prod(Layout)
+
   # Initialize Powerpoint file.
   if (is.null(ppt_pres <- initPPT())) {
     return(NULL)
   }
   
-  # Create temporary wmf file. 
-  # Loop over each time step.. 
   progress <- shiny::Progress$new()
   progress$set(message = "Generating Powerpoint: ", value = 0)
-  on.exit(progress$close())
-  
-  All.Wells<-location
- 
-  Layout= switch(Layout,"1x1"=c(1,1),"2x1"=c(2,1),"1x2"=c(1,2),"2x2"=c(2,2))
-  
-  for (i in 1:length(All.Wells)) {
-    
-  progress$set(value = i/length(All.Wells), detail = paste0("Slide ", i))
-  
-  if(i %in% seq(1,length(All.Wells),by= Layout[1] * Layout[2])){
-    mytemp <- tempfile(fileext = ".png")
-    png(mytemp, width = width, height = height) 
-    par(mfrow=Layout)
+  on.exit(progress$close(), add = TRUE)
+  mytemp <- NULL
+  plot_device <- NULL
+  on.exit({
+    if (!is.null(plot_device) && plot_device %in% dev.list()) dev.off(plot_device)
+    if (!is.null(mytemp)) unlink(mytemp)
+  }, add = TRUE)
+
+  for (i in seq_len(nrow(plots))) {
+    progress$set(value = i / nrow(plots),
+                 detail = paste0("Slide ", ceiling(i / plots_per_slide)))
+
+    if ((i - 1L) %% plots_per_slide == 0L) {
+      mytemp <- tempfile(fileext = ".png")
+      png(mytemp, width = width, height = height)
+      plot_device <- dev.cur()
+      par(mfrow = Layout)
+    }
+
+    plotTimeSeries(csite = csite, substance = plots$substance[i],
+                   location = plots$location[i], show_thresh = show_thresh,
+                   timepoint = timepoint, modify_plot_layout = FALSE)
+
+    if (i %% plots_per_slide == 0L || i == nrow(plots)) {
+      dev.off(plot_device)
+      plot_device <- NULL
+      ppt_pres <- addPlotPPT(mytemp, ppt_pres, width, height)
+      unlink(mytemp)
+      mytemp <- NULL
+    }
   }
-    
-  plotTimeSeries(csite=csite, substance =substance, location = All.Wells[i],show_thresh = show_thresh,timepoint=timepoint,modify_plot_layout=FALSE)
-  
-  if(i %in% c(seq(Layout[1] * Layout[2],max(Layout[1] * Layout[2],length(All.Wells)),by=Layout[1] * Layout[2]),length(All.Wells))){
-    dev.off()
-    ppt_pres <- addPlotPPT(mytemp, ppt_pres, width, height) 
-    print(ppt_pres, target = fileout) %>% invisible()
-    try(file.remove(mytemp))
-  }
-  
-  
-  }
-  
+
+  invisible(print(ppt_pres, target = fileout))
 }
 
 

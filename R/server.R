@@ -1726,7 +1726,7 @@ output$generate_timeseries_anim_ppt <- downloadHandler(
     
     content <- function(file) {
       
-      makeTimeSeriesAnimationPPT(csite=csite, fileout=file, substance=input$solute_select_ts, location=input$gwwellreportsample_loc_select_wr,Layout=input$gwwellreportlayout,show_thresh=input$check_threshold,timepoint=input$timepoint_ts_idx,
+      makeTimeSeriesAnimationPPT(csite=csite, fileout=file, substance=input$gwwellreport_solute_select_wr, location=input$gwwellreportsample_loc_select_wr,Layout=input$gwwellreportlayout,show_thresh=input$check_threshold,timepoint=input$timepoint_ts_idx,
                         width  = input$img_width_px, height = input$img_height_px)
       
     }
@@ -1735,13 +1735,17 @@ output$generate_timeseries_anim_ppt <- downloadHandler(
   
   
 observeEvent(input$Optionsgenerate_timeseries_anim_ppt, {
-                 showModal(GWWellReportModal(csite))
+                 showModal(GWWellReportModal(csite, input$solute_select_ts))
 })
                
-GWWellReportModal<-function(csite){
+GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_select_ts){
                  
               modalDialog(title=h3("Well Report"),
+                  selectInput("gwwellreport_solute_select_wr", "Select Substances",
+                              choices = csite$ui_attr$solute_names,
+                              selected = selected_substances, multiple = TRUE),
                   selectInput("gwwellreportsample_loc_select_wr", 'Select Monitoring Wells', choices = csite$ui_attr$sample_loc_names,selected =csite$ui_attr$sample_loc_names,multiple=T),
+                  helpText("Each panel shows one well and substance. All selected combinations are included across as many slides as needed."),
                   radioButtons("gwwellreportlayout", label = "Plot Layout (Rows x Columns)",
                                choices = c("1x1","1x2","2x1","2x2"), 
                                selected = "2x2"),
