@@ -1,3 +1,17 @@
+# GWSDAT 3.4.0
+
+-   Added an interactive Leaflet spatial map for georeferenced and local-coordinate sites, with selectable basemaps, concentration and NAPL visualisations, groundwater flow and contour overlays, plume diagnostics, and PNG, JPG, and PowerPoint export.
+
+-   Added support for EPSG:4269 and EPSG:4326 coordinate units in data import, with geographic coordinates converted for spatial analysis.
+
+-   Improved data import and editing, including more consistent sample-date format detection and feedback when dates cannot be parsed.
+
+-   Expanded optional database integration for installations that provide the database component.
+
+-   Improved plume-threshold validation and map updates, and made traffic-light interpolation handle duplicate sample dates consistently.
+
+-   Updated the Excel templates and included a blank template and the GWSDAT 3.40 Excel add-in.
+
 # GWSDAT 3.3.1
 
 -   Experimentation of Database integration in GWSDAT. 
