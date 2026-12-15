@@ -24,7 +24,7 @@ xy_to_latlon <- function(x, y, lat0, lon0) {
 
 
 
-make_raster_surface <- function(dat, crs = "+init=epsg:4326") {
+make_raster_surface <- function(dat, crs = "EPSG:4326") {
   dat1 <- expand.grid(x = dat$x, y = dat$y)
   dat1$z <- as.numeric(dat$z)
   
@@ -229,7 +229,21 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
   }
 
   if (!circle_plot) {
-    surface <- make_raster_surface(prediction$data, crs = if (georeferenced) "+init=epsg:4326" else NA_character_)
+    surface_crs <- NA_character_
+    if (georeferenced) {
+      coord_unit <- csite$All.Data$sample_loc$coord_unit
+      if (is.null(coord_unit) || length(coord_unit) == 0 ||
+          is.na(coord_unit[1]) || !nzchar(trimws(as.character(coord_unit[1])))) {
+        surface_crs <- "EPSG:4326"
+      } else {
+        coord_unit <- trimws(as.character(coord_unit[1]))
+        if (!grepl("^epsg:[0-9]+$", coord_unit, ignore.case = TRUE)) {
+          stop("Georeferenced coordinate units must be an EPSG code.")
+        }
+        surface_crs <- sub("^epsg:", "EPSG:", coord_unit, ignore.case = TRUE)
+      }
+    }
+    surface <- make_raster_surface(prediction$data, crs = surface_crs)
   }
   colour_key <- if (napl_plot) {
     leaflet_napl_colours(csite)
