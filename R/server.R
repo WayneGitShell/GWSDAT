@@ -1170,6 +1170,10 @@ server <- function(input, output, session) {
   # Plot the legend for the traffic lights table.
   output$trend_legend <- renderUI({plotTrendTableLegend()  })
   
+  observeEvent(input$trend_table_export_error, {
+    showNotification(input$trend_table_export_error, type = "error", duration = 10)
+  }, ignoreInit = TRUE)
+
 
   
   #

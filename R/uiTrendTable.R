@@ -1,8 +1,6 @@
 
 
 uiTrendTable <- function(csite) {
-    
-  
   fluidRow(
         shinydashboard::box(width = 3, status = "warning", title = "Settings",
                              selectInput("aggregate_select_tt", label = "Aggregate by", 
@@ -19,6 +17,9 @@ uiTrendTable <- function(csite) {
                             
                             selectInput("substance_select_tt", label = "Substance", choices = csite$ui_attr$solute_names,    ### ### passing all and none
                                         selected = csite$ui_attr$solute_names, width = '80%', multiple=TRUE),
+                            numericInput("trend_wells_per_image", label = "Wells per image",
+                                         value = 30, min = 1, step = 1, width = "80%"),
+                            helpText("Single-page tables download as a PNG. Multiple pages download in one ZIP, with headings repeated on each page."),
                              
          ),
          shinydashboard::box(width = 9, title = "Trends & Thresholds", status = "primary",
@@ -29,8 +30,23 @@ uiTrendTable <- function(csite) {
                              
                              
                              div(textOutput("note"), #style = "color: red;"
+                             ),
+                             div(
+                               style = "display: inline-block; margin-right: 8px;",
+                               actionButton(
+                                 "export_trend_table_image",
+                                 label = "Export table as PNG",
+                                 icon = icon("download")
+                               )
+                             ),
+                             div(
+                               style = "display: inline-block;",
+                               actionButton(
+                                 "export_trend_legend_image",
+                                 label = "Export trend legend as PNG",
+                                 icon = icon("download")
+                               )
                              )
-                             
                              
          ),
         

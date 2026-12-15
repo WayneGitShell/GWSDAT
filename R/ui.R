@@ -8,14 +8,17 @@ globalVariables("APP_CUSTOM_COMPONENT")
 
 
 createLogoCSS <- function() {
-    tags$head(tags$style(HTML('
+    tags$head(
+      tags$style(HTML('
       .main-header .logo {
         background-image: url("www/logo.png");
         background-repeat: no-repeat;
         background-size: contain;
         background-position: left;
       }
-    ')))
+    ')),
+      includeScript(system.file("www", "trend-table-export.js", package = "GWSDAT"))
+    )
 }
 
 
