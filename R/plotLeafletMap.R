@@ -701,8 +701,10 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
         LeafletWidget.methods.gwsdatSetMapTitle = function(title) {
           var container = this.getContainer();
           var label = container.querySelector('.gwsdat-map-title');
+          var wrapper = container.querySelector('.gwsdat-map-title-wrapper');
           if (!label) {
-            var wrapper = document.createElement('div');
+            wrapper = document.createElement('div');
+            wrapper.className = 'gwsdat-map-title-wrapper';
             wrapper.style.cssText = 'position:absolute;top:10px;left:0;right:0;' +
               'z-index:800;text-align:center;pointer-events:none';
             label = document.createElement('span');
@@ -715,6 +717,21 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
             container.appendChild(wrapper);
           }
           label.textContent = title;
+          if (data.frame) {
+            var xmid = data.frame[0][1] / 2 + data.frame[1][1] / 2;
+            var positionTitle = function() {
+              var point = map.latLngToContainerPoint([data.frame[1][0], xmid]);
+              wrapper.style.top = point.y + 'px';
+              wrapper.style.left = point.x + 'px';
+              wrapper.style.right = 'auto';
+              wrapper.style.transform = 'translate(-50%, -100%)';
+            };
+            positionTitle();
+            if (!map.gwsdatTitlePositionHandler) {
+              map.gwsdatTitlePositionHandler = positionTitle;
+              map.on('move zoom resize', map.gwsdatTitlePositionHandler);
+            }
+          }
         };
         LeafletWidget.methods.gwsdatSetMapTitle.call(map, data.title);
         LeafletWidget.methods.gwsdatExportMap = function(format) {
