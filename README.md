@@ -50,9 +50,7 @@ To use an Excel input workbook instead, set `ExcelDataFilename` to the workbook 
 ```r
 library(GWSDAT)
 GWSDAT_Options <- createOptions("Example Site")
-GWSDAT_Options$ExcelDataFilename <- system.file(
-  "extdata", "Basic_Example.xlsx", package = "GWSDAT"
-)
+GWSDAT_Options$ExcelDataFilename <- system.file("extdata", "Basic_Example.xlsx", package = "GWSDAT")
 launchApp(GWSDAT_Options)
 ```
 
