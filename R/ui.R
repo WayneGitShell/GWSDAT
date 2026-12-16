@@ -1,5 +1,11 @@
 #' @importFrom utils globalVariables
-globalVariables("APP_CUSTOM_COMPONENT")
+globalVariables(c(
+  "APP_CUSTOM_COMPONENT",
+  "APIreadDB",
+  "DBModuleUI",
+  "DBModuleServer",
+  "ImportDBactionButton"
+))
 
 # This is the main UI file that defines the two types of interfaces: 
 #  1. uiFull : running on a server with multiple data sets.
