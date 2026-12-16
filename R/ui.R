@@ -79,7 +79,7 @@ uiFull <- function() shinydashboard::dashboardPage(skin = "black",
         shinyjs::hidden( uiOutput("uiDataAddCSV")),
         shinyjs::hidden( uiOutput("uiDataAddExcel")),
         shinyjs::hidden( uiOutput("uiDataEdit")),
-        if (exists("SDB_CUSTOM_COMPONENT", envir = .GlobalEnv)) {shinyjs::hidden(DBModuleUI("DBActive"))}else{NULL}
+        if (exists("DB_CUSTOM_COMPONENT", envir = .GlobalEnv)) {shinyjs::hidden(DBModuleUI("DBActive"))}else{NULL}
         
       ),
       

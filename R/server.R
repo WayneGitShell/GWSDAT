@@ -3444,7 +3444,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
     
     
     
-    if (exists("SDB_CUSTOM_COMPONENT", envir = .GlobalEnv) && exists("APIreadDB", envir = .GlobalEnv)) {
+    if (exists("DB_CUSTOM_COMPONENT", envir = .GlobalEnv) && exists("APIreadDB", envir = .GlobalEnv)) {
       progress <- shiny::Progress$new(session, min = 0, max = 1)
       #on.exit(progress$close(), add = TRUE)
       progress$set(message = "Importing database data", detail = "Running query...", value = 0.1)
@@ -3739,7 +3739,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
     output$uiDataAddExcel <- renderUI(uiImportExcelData(csite_list))                             
   })
   
-  if (exists("SDB_CUSTOM_COMPONENT", envir = .GlobalEnv) && exists("DBModuleServer", envir = .GlobalEnv)) {
+  if (exists("DB_CUSTOM_COMPONENT", envir = .GlobalEnv) && exists("DBModuleServer", envir = .GlobalEnv)) {
     DBModuleServer("DBActive", csite_list, ImportData = importData, import_tables = import_tables)
   }
 
