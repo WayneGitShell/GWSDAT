@@ -575,9 +575,146 @@ makeTimeSeriesAnimationPPT <- function(csite, fileout, substance, location, Layo
 
 
 
+calcEPAMKReport <- function(x) {
+  if (!is.data.frame(x)) {
+    stop("Cont.Data must be a data.frame.")
+  }
+  required_columns <- c("WellName", "Constituent", "SampleDate", "ND",
+                        "Result.Corr.ND", "Units")
+  missing_columns <- setdiff(required_columns, names(x))
+  if (length(missing_columns) > 0) {
+    stop("Cont.Data is missing required columns: ",
+         paste(missing_columns, collapse = ", "))
+  }
 
+  groups <- split(x, list(x$WellName, x$Constituent), drop = TRUE)
+  if (length(groups) == 0) {
+    report <- calcEPAMKReportGroup(x)[FALSE, , drop = FALSE]
+  } else {
+    reports <- lapply(groups, calcEPAMKReportGroup)
+    report <- do.call(rbind, reports)
+  }
+  rownames(report) <- NULL
 
+  report_units <- unique(trimws(as.character(x$Units)))
+  report_units <- report_units[
+    !is.na(report_units) & nzchar(report_units)
+  ]
+  unit_label <- if (length(report_units) == 0) {
+    "unknown units"
+  } else {
+    paste(report_units, collapse = ", ")
+  }
+  concentration_columns <- c(
+    "Concentration on first sampling event",
+    "Concentration on last sampling event",
+    "Mean concentration",
+    "Standard deviation"
+  )
+  concentration_column_indices <- match(concentration_columns, names(report))
+  names(report)[concentration_column_indices] <- paste(
+    concentration_columns, paste0("(", unit_label, ")")
+  )
+  report
+}
 
+calcEPAMKReportGroup <- function(x) {
+  sample_dates <- x$SampleDate
+  if (inherits(sample_dates, "POSIXt")) {
+    sample_dates <- as.Date(sample_dates)
+  } else if (!inherits(sample_dates, "Date")) {
+    sample_dates <- as.Date(as.character(sample_dates))
+  }
+  concentrations <- suppressWarnings(as.numeric(as.character(x$Result.Corr.ND)))
+
+  dated_rows <- which(!is.na(sample_dates))
+  first_row <- if (length(dated_rows) > 0) {
+    dated_rows[which.min(sample_dates[dated_rows])]
+  } else {
+    NA_integer_
+  }
+  last_row <- if (length(dated_rows) > 0) {
+    dated_rows[which.max(sample_dates[dated_rows])]
+  } else {
+    NA_integer_
+  }
+
+  usable_concentrations <- concentrations[is.finite(concentrations)]
+  mean_concentration <- if (length(usable_concentrations) > 0) {
+    mean(usable_concentrations)
+  } else {
+    NA_real_
+  }
+  standard_deviation <- if (length(usable_concentrations) > 1) {
+    stats::sd(usable_concentrations)
+  } else {
+    NA_real_
+  }
+  coefficient_of_variation <- if (is.finite(mean_concentration) &&
+                                  mean_concentration != 0 &&
+                                  is.finite(standard_deviation)) {
+    standard_deviation / mean_concentration * 100
+  } else {
+    NA_real_
+  }
+
+  mann_kendall_s <- mann_kendall_p <- NA_real_
+  number_of_detections <- sum(x$ND %in% FALSE)
+  if (number_of_detections >= 2) {
+    mann_kendall <- try(
+      Kendall::Kendall(sample_dates, log(concentrations)),
+      silent = TRUE
+    )
+    if (!inherits(mann_kendall, "try-error")) {
+      mann_kendall_s <- as.numeric(mann_kendall$S)
+      mann_kendall_p <- as.numeric(mann_kendall$sl)
+    }
+  }
+
+  first_concentration <- if (!is.na(first_row) &&
+                             is.finite(concentrations[first_row])) {
+    concentrations[first_row]
+  } else {
+    NA_real_
+  }
+  last_concentration <- if (!is.na(last_row) &&
+                            is.finite(concentrations[last_row])) {
+    concentrations[last_row]
+  } else {
+    NA_real_
+  }
+
+  report <- data.frame(
+    "Well" = if (nrow(x) > 0) as.character(x$WellName[1]) else NA_character_,
+    "Constituent" = if (nrow(x) > 0) {
+      as.character(x$Constituent[1])
+    } else {
+      NA_character_
+    },
+    "Number of data points" = nrow(x),
+    "Number of detections" = number_of_detections,
+    "Number of non-detects" = sum(x$ND %in% TRUE),
+    "Date of first sampling event" = if (!is.na(first_row)) {
+      sample_dates[first_row]
+    } else {
+      as.Date(NA)
+    },
+    "Date of last sampling event" = if (!is.na(last_row)) {
+      sample_dates[last_row]
+    } else {
+      as.Date(NA)
+    },
+    "Concentration on first sampling event" = first_concentration,
+    "Concentration on last sampling event" = last_concentration,
+    "Mean concentration" = mean_concentration,
+    "Standard deviation" = standard_deviation,
+    "Coefficient of variation (%)" = coefficient_of_variation,
+    "Mann Kendall S value" = mann_kendall_s,
+    "Mann Kendall p-Value" = mann_kendall_p,
+    check.names = FALSE
+  )
+  report
+}
 
 
 

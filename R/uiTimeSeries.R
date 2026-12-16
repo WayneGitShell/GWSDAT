@@ -44,7 +44,11 @@ uiTimeSeries <- function(csite, img_frmt) {
                               
                 
                               actionButton("Optionsgenerate_timeseries_anim_ppt","Generate Well Report")
-                          ) }
+                          )
+                        },
+                        div(style = "display: inline-block; vertical-align:top; margin-top: 25px; margin-left: 10px;",
+                            downloadButton("export_mk_report_csv", "Export Mann-Kendall CSV Report")
+                        )
                         ),
     ),
     absolutePanel(id = "timecontrol_ts", class = "panel panel-default", 

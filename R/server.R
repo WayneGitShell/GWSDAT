@@ -1718,6 +1718,26 @@ server <- function(input, output, session) {
   )
   
 ########### GW Well Report Time Series Plotting ################################
+output$export_mk_report_csv <- downloadHandler(
+  filename = function() {
+    site_name <- csite$GWSDAT_Options$SiteName
+    if (is.null(site_name) || length(site_name) == 0 ||
+        is.na(site_name[1]) || !nzchar(trimws(as.character(site_name[1])))) {
+      site_name <- "GWSDAT"
+    } else {
+      site_name <- as.character(site_name[1])
+    }
+    site_name <- gsub("[^[:alnum:]_-]+", "_", trimws(site_name))
+    if (!nzchar(site_name)) site_name <- "GWSDAT"
+    paste0(site_name, "_Mann_Kendall_Report_", Sys.Date(), ".csv")
+  },
+  content = function(file) {
+    req(!is.null(csite$All.Data$Cont.Data))
+    report <- calcEPAMKReport(csite$All.Data$Cont.Data)
+    utils::write.csv(report, file, row.names = FALSE)
+  }
+)
+
 output$generate_timeseries_anim_ppt <- downloadHandler(
     
     filename <- function() {
