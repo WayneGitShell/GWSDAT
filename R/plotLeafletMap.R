@@ -101,7 +101,7 @@ leaflet_concentration_colours <- function(csite, substance, prediction) {
     stop("Unsupported concentration plot type: ", contour)
   )
   pal <- leaflet::colorBin(colours, bins = levels, right = TRUE, na.color = "#00000000")
-  labels <- paste(head(levels, -1), tail(levels, -1), sep = " - ")
+  labels <- paste(utils::head(levels, -1), utils::tail(levels, -1), sep = " - ")
   if (!scale_to_data) labels[length(labels)] <- paste0("> ", levels[length(levels) - 1])
   list(palette = pal, colours = colours, labels = labels, levels = levels)
 }
@@ -117,7 +117,7 @@ leaflet_napl_colours <- function(csite) {
     stop("NAPL thickness colour breaks must be finite and strictly increasing.")
   }
   colours <- grDevices::heat.colors(length(levels) - 1L)
-  labels <- paste(head(levels, -1), tail(levels, -1), sep = " - ")
+  labels <- paste(utils::head(levels, -1), utils::tail(levels, -1), sep = " - ")
   labels[length(labels)] <- paste0("> ", levels[length(levels) - 1L])
   list(
     colours = colours,
