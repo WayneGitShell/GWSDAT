@@ -3463,7 +3463,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
       solute_data<-GWSDAT_Options[["WellData"]]
       well_data<-GWSDAT_Options[["WellCoords"]]  ### output well coordinate data is a list consisting of fields data and coord_unit
       #well_data<-list(data=GWSDAT_Options[["WellCoords"]][,c("WellName","XCoord","YCoord","Aquifer")],coord_unit= if(is.null(opt[["WellCoords"]]$CoordUnits[1])){""}else{opt[["WellCoords"]]$CoordUnits[1]})
-      well_data<-list(data=GWSDAT_Options[["WellCoords"]][,setdiff(names(GWSDAT_Options[["WellCoords"]]), "CoordUnits"),drop=FALSE],coord_unit= if(is.null(opt[["WellCoords"]]$CoordUnits[1])){""}else{opt[["WellCoords"]]$CoordUnits[1]})
+      well_data<-list(data=GWSDAT_Options[["WellCoords"]][,setdiff(names(GWSDAT_Options[["WellCoords"]]), "CoordUnits"),drop=FALSE],coord_unit= if(is.null(GWSDAT_Options[["WellCoords"]]$CoordUnits[1])){""}else{GWSDAT_Options[["WellCoords"]]$CoordUnits[1]})
       }, error = function(w){showModal(modalDialog(title = "Error Inputting WellData and/or WellCoords.", w$message, easyClose = FALSE)); Sys.sleep(5)})
 
     }
