@@ -44,6 +44,18 @@ GWSDAT_Options$WellDataFilename <- system.file("extdata","BasicExample_WellData.
 GWSDAT_Options$WellCoordsFilename <- system.file("extdata","BasicExample_WellCoords.csv",package="GWSDAT")
 launchApp(GWSDAT_Options)
 ```
+
+To use an Excel input workbook instead, set `ExcelDataFilename` to the workbook path:
+
+```r
+library(GWSDAT)
+GWSDAT_Options <- createOptions("Example Site")
+GWSDAT_Options$ExcelDataFilename <- system.file(
+  "extdata", "Basic_Example.xlsx", package = "GWSDAT"
+)
+launchApp(GWSDAT_Options)
+```
+
 <!---
 The `GWSDAT_Options` list must define the elements `WellDataFilename` and `WellCoordsFilename`. The method `GWSDAT::createOptions()` creates this `GWSDAT_Options` list.
 
