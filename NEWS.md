@@ -8,6 +8,8 @@
 
 -   Extended the Well Report PowerPoint export to support multiple substances and monitoring wells. Plots are ordered by substance, then well, with all selected combinations arranged across slides using the chosen layout.
 
+-   Added a Mann-Kendall report CSV export to the Time Series tab. The report summarizes each well and constituent with sample counts, first and last sampling details, mean concentration, standard deviation, coefficient of variation, and Mann-Kendall S and p-values. Mann-Kendall statistics are calculated only when there are at least two detections, using the same calculation as the time-series plots. The filename includes the data name, and concentration units are included in the column headers.
+
 -   Improved data import and editing, including more consistent sample-date format detection and feedback when dates cannot be parsed.
 
 -   Expanded optional database integration for installations that provide the database component.

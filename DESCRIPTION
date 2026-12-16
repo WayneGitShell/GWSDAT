@@ -18,6 +18,7 @@ Imports:
     deldir,
     digest,
     geometry,
+    htmltools,
     htmlwidgets,
     Kendall,
     lattice,
