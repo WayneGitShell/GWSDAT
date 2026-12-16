@@ -5,10 +5,10 @@ This is the R Shiny application of the GroundWater Spatiotemporal Data Analysis 
 
 ## Install and Run
 
-For latest development version, install from github using the `devtools` R package:
+For the latest development version, install from GitHub using the `remotes` R package:
 
 ```r
-devtools::install_github("WayneGitShell/GWSDAT")
+remotes::install_github("WayneGitShell/GWSDAT")
 options(shiny.useragg = FALSE) #to avoid artefacts in spatial plots
 GWSDAT::launchApp()
 ```
