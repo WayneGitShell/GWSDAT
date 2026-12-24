@@ -786,7 +786,10 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
           var options = {
             width: size.x, height: size.y, bgcolor: 'white',
             filter: function(node) {
-              return !node.classList || !node.classList.contains('leaflet-control-layers');
+              return !node.classList || (
+                !node.classList.contains('leaflet-control-layers') &&
+                !node.classList.contains('leaflet-control-zoom')
+              );
             }
           };
           var capture = format === 'jpg' ? domtoimage.toJpeg : domtoimage.toPng;
