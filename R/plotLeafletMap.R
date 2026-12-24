@@ -265,7 +265,8 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
       leaflet::clearGroup("time-dependent") |>
       leaflet::clearGroup(concentration_group) |>
       leaflet::removeControl("concentration-legend") |>
-      leaflet::removeControl("plume-summary")
+      leaflet::removeControl("plume-summary") |>
+      leaflet::removeControl("well-redundancy-note")
   } else {
     leaflet::leaflet(options = options)
   }
@@ -446,6 +447,16 @@ create_leaflet_map_unified <- function(csite, substance, timepoint, UseReducedWe
     map <- leaflet::addControl(
       map, html = as.character(htmltools::tags$div(summary)),
       position = "bottomleft", layerId = "plume-summary"
+    )
+  }
+  if (UseReducedWellSet) {
+    map <- leaflet::addControl(
+      map,
+      html = as.character(htmltools::tags$div(
+        "Note: Well Redundancy Active",
+        style = "font-weight:bold;color:blue"
+      )),
+      position = "topleft", layerId = "well-redundancy-note"
     )
   }
 
