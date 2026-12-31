@@ -3449,10 +3449,13 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
       #on.exit(progress$close(), add = TRUE)
       progress$set(message = "Importing database data", detail = "Running query...", value = 0.1)
       tempDBdat<-APIreadDB(GWSDAT_Options)
+      
       progress$close()
       solute_data = tempDBdat$conc_data
       well_data$data= tempDBdat$well_data
       well_data<-list(data= tempDBdat$well_data,coord_unit = tempDBdat$coord_unit)
+      
+      if(!is.null(tempDBdat$SiteName)){GWSDAT_Options[["SiteName"]]<<-as.character(tempDBdat$SiteName)}
     }
     
     
