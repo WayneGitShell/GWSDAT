@@ -3455,7 +3455,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
       well_data$data= tempDBdat$well_data
       well_data<-list(data= tempDBdat$well_data,coord_unit = tempDBdat$coord_unit)
       
-      if(!is.null(tempDBdat$SiteName)){GWSDAT_Options[["SiteName"]]<<-as.character(tempDBdat$SiteName)}
+      if(!is.null(tempDBdat$SiteName)){GWSDAT_Options[["SiteName"]]<<-make.names(as.character(tempDBdat$SiteName))}
     }
     
     
