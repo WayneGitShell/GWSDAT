@@ -2,40 +2,30 @@
 
 
 server <- function(input, output, session) {
-  
-  
-  observe({
-    
-    #print("Searching for URL Args")
-    urlArgs<-session$clientData$url_search
-  
-  
-      if(urlArgs!=""){
-    
-        .GlobalEnv$GWSDAT_Options<-createOptions()
-         urlArgsParsed<-parseQueryString(urlArgs)
 
-          for(eachArg in 1:length(urlArgsParsed)){GWSDAT_Options[[names(urlArgsParsed)[eachArg]]]<-urlArgsParsed[[names(urlArgsParsed)[eachArg]]]}
+  launch_options <- get0("GWSDAT_Options", envir = .GlobalEnv, inherits = FALSE)
+  session_options <- reactive({
+    url_args <- session$clientData$url_search
+    req(!is.null(url_args))
 
-          if(!is.null(GWSDAT_Options$ExcelDataFilename)){
-            
-            GWSDAT_Options$ExcelDataFilename<-list(datapath=GWSDAT_Options$ExcelDataFilename)
-            
-            if (grepl("^((http|ftp)s?|sftp)://", GWSDAT_Options$ExcelDataFilename$datapath)) { #if web URL download to temporary directory and save temp path. 
-                   tmp_file <- tempfile(fileext = paste0(".",tools::file_ext(GWSDAT_Options$ExcelDataFilename$datapath))) 
-                   utils::download.file(GWSDAT_Options$ExcelDataFilename$datapath, tmp_file, mode = "wb") 
-                   GWSDAT_Options$ExcelDataFilename$datapath <- tmp_file 
-            } 
-            
-          }
+    if (identical(url_args, "")) {
+      if (is.null(launch_options)) return(createOptions())
+      return(launch_options)
+    }
 
-      .GlobalEnv$GWSDAT_Options<-GWSDAT_Options #Has to be a global variable to work... 
-    ##Example: https://rconnect-dev.private.selfservice.shell.ai/GWSDATURL/?ExcelDataFilename=GWSDATExample.xlsx&ShapeFileNames=GWSDATex2.shp 
-    ## https://rconnect-dev.private.selfservice.shell.ai/GWSDATURL/?WellDataFilename=https://raw.githubusercontent.com/WayneGitShell/GWSDAT/master/data/BasicExample_WellData.csv&WellCoordsFilename=https://raw.githubusercontent.com/WayneGitShell/GWSDAT/master/data/BasicExample_WellCoords.csv
-    
-  }
-  
-  
+    options <- createOptions()
+    parsed_args <- parseQueryString(url_args)
+    for (name in names(parsed_args)) options[[name]] <- parsed_args[[name]]
+
+    excel_file <- options$ExcelDataFilename
+    if (!is.null(excel_file) && grepl("^((http|ftp)s?|sftp)://", excel_file)) {
+      tmp_file <- tempfile(fileext = paste0(".", tools::file_ext(excel_file)))
+      utils::download.file(excel_file, tmp_file, mode = "wb")
+      session$onSessionEnded(function() unlink(tmp_file))
+      options$ExcelDataFilename <- tmp_file
+    }
+
+    options
   })
   
   time.log <- ''
@@ -3431,9 +3421,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
       return(TRUE)  
     }
     
-     if (!exists("GWSDAT_Options", envir = .GlobalEnv)){ 
-      GWSDAT_Options <-  createOptions()
-    }
+    GWSDAT_Options <- session_options()
     
 
     
@@ -3455,7 +3443,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
       well_data$data= tempDBdat$well_data
       well_data<-list(data= tempDBdat$well_data,coord_unit = tempDBdat$coord_unit)
       
-      if(!is.null(tempDBdat$SiteName)){GWSDAT_Options[["SiteName"]]<<-as.character(tempDBdat$SiteName)}
+      if(!is.null(tempDBdat$SiteName)){GWSDAT_Options[["SiteName"]]<-as.character(tempDBdat$SiteName)}
     }
     
     
@@ -3476,8 +3464,7 @@ GWWellReportModal<-function(csite, selected_substances = csite$ui_attr$solute_se
     if(!is.null(GWSDAT_Options[["ExcelDataFilename"]])){
       
       #ret<-readExcel(opt$ExcelDataFilename,sheet="GWSDAT Basic Example")
-      GWSDAT_Options$ExcelDataFilename<-list(datapath=GWSDAT_Options$ExcelDataFilename)
-      ret<-readExcel(GWSDAT_Options$ExcelDataFilename)
+      ret<-readExcel(list(datapath=GWSDAT_Options$ExcelDataFilename))
       solute_data<-ret$conc_data
       well_data<-list(data=ret$well_data[,c("WellName","XCoord","YCoord","Aquifer")],coord_unit=ret$coord_unit[1])
       
